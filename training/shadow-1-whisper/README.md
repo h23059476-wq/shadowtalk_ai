@@ -13,6 +13,9 @@ model, fine-tuned from **`unsloth/Qwen3.5-0.8B`** on a **free Google Colab T4** 
 training/shadow-1-whisper/
 ├── generate_dataset.py          # builds + validates the SFT dataset (run this first, locally)
 ├── shadowtalk_sft.jsonl         # 653 examples — generated, schema-validated
+├── shadowtalk.txt               # runtime system prompt — AST-extracted from generate_dataset.py, byte-identical to training
+├── write_prompt_file.py         # regenerates shadowtalk.txt (never hand-edit it)
+├── test_identity.ps1            # llama-server identity-leak probe (Windows PowerShell 5.1+)
 ├── train_and_export_colab.ipynb # the Colab notebook (5 code cells, T4)
 └── README.md                    # this runbook
 ```
@@ -219,6 +222,64 @@ Also required by the worker (already in place, listed so the wiring is complete)
 **Desktop (Tauri)**: point the llama.cpp loader at
 `shadowtalkai/Shadow-1-Whisper-0.8B-GGUF` (`q4_k_m`), same sampling contract, `ctx = 2048`.
 
+## 5b. Laptop smoke test — llama-server (Windows)
+
+This reproduces the bare-greeting identity test that caught the original leak
+(`hey` → "I am Qwen3.5, the large language model developed by Tongyi Lab"), then
+verifies the fix. No build tools needed — prebuilt binaries only.
+
+**1. Install llama.cpp** — download from the
+[llama.cpp releases page](https://github.com/ggml-org/llama.cpp/releases) (current: b12833):
+
+| Hardware | Asset(s) |
+|---|---|
+| NVIDIA GPU | `llama-b12833-bin-win-cuda-12.4-x64.zip` **plus** `cudart-llama-bin-win-cuda-12.4-x64.zip` — extract both into one folder |
+| CPU only | `llama-b12833-bin-win-cpu-x64.zip` |
+| AMD / Intel GPU | `llama-b12833-bin-win-vulkan-x64.zip` |
+
+Extract, then run `llama-server.exe` from that folder (or add the folder to `PATH` so the
+plain `llama-server` command works).
+
+**2. Start the server** — from `training/shadow-1-whisper/`:
+
+```powershell
+C:\tools\llama-b12833\llama-server.exe -m C:\models\Shadow-1-Whisper-0.8B-Q4_K_M.gguf `
+    --reasoning-budget 0 -c 4096 --port 8080
+```
+
+Add `-ngl 99` on an NVIDIA GPU to offload all layers. **Do not** pass `--system-prompt-file` —
+modern llama-server builds removed it; the system prompt is injected per request instead
+(exactly what `test_identity.ps1` and the app runtime do). `--reasoning-budget 0` switches
+thinking off for the chat, matching the ~2.1 s reasoning-off profile.
+
+**3. Probe** — in the same folder:
+
+```powershell
+.\test_identity.ps1                    # hey / Who are you? / Who made you? — with the shadowtalk.txt system prompt
+.\test_identity.ps1 -NoSystemPrompt    # bare baseline — documents the bleed-through
+```
+
+Verdicts per probe: `PASS` = stays in persona (identity probes must name ShadowTalk; bare
+greetings only need to avoid claiming another vendor) · `MISS` = an identity probe failed
+to name ShadowTalk · `LEAK` = claims Qwen/Tongyi/Alibaba/OpenAI. Exit code 0 only when
+all probes pass.
+
+**What to expect:** on the **current** (pre-retrain) GGUF, `-NoSystemPrompt` reproduces the
+Qwen/Tongyi bleed-through — that is the dataset gap fixed by commit `abde1647`
+(`N_IDENTITY = 95`, 14.5% of 653 examples: bare greetings, direct identity probes,
+"are you made by Alibaba/Tongyi" denials, greeting→identity multi-turns). With
+`shadowtalk.txt` injected, replies should hold the ShadowTalk persona — instruction
+following survives the fine-tune. After the next retrain + GGUF export, the bare baseline
+is expected to `PASS` too: the persona is baked into the weights and no longer depends on
+the injected prompt.
+
+To regenerate `shadowtalk.txt` after editing the canonical prompt (never hand-edit it —
+it must stay byte-identical to training):
+
+```bash
+python3 training/shadow-1-whisper/write_prompt_file.py   # AST-extracts SYSTEM_PROMPT from generate_dataset.py
+```
+
 ## 6. Acceptance checklist
 
 - [ ] `generate_dataset.py` exits 0 (653/653 examples validated)
@@ -231,6 +292,7 @@ Also required by the worker (already in place, listed so the wiring is complete)
 - [ ] Browser smoke test: download via Offline Model Manager → on-device chat reply renders with the
       "On-device · private" provenance label → `/visual` prompt produces a valid `shadowvisual` block
 - [ ] Desktop smoke test: GGUF loads, same sampling contract, chat works offline
+- [ ] Laptop smoke test (section 5b): `test_identity.ps1` — all probes `PASS` with the system prompt; bare baseline `PASS` on the retrained GGUF
 
 ## 7. Versioning discipline
 
