@@ -12,19 +12,19 @@ model, fine-tuned from **`unsloth/Qwen3.5-0.8B`** on a **free Google Colab T4** 
 ```
 training/shadow-1-whisper/
 ├── generate_dataset.py          # builds + validates the SFT dataset (run this first, locally)
-├── shadowtalk_sft.jsonl         # 620 examples — generated, schema-validated
+├── shadowtalk_sft.jsonl         # 653 examples — generated, schema-validated
 ├── train_and_export_colab.ipynb # the Colab notebook (5 code cells, T4)
 └── README.md                    # this runbook
 ```
 
-The dataset mixture mirrors ShadowTalk's production workloads: **45%** `shadowvisual` engine JSON
-(chart / diagram / infographic, validated against the real `visualContract.ts` rules), **25%** agentic
+The dataset mixture mirrors ShadowTalk's production workloads: **42.7%** `shadowvisual` engine JSON
+(chart / diagram / infographic, validated against the real `visualContract.ts` rules), **23.7%** agentic
 `mission` blocks + tool calling (ProofLoop enums, exact `ToolType` names, and tool-result continuations
 in the REAL runtime tool-card formats — assistant-turn cards from `ChatbotPage.tsx` /
 `executeShadowTool.ts` / `executeCalculator()`, including the honest "not yet deployed" cards for
-`database_query` / `file_manager`), **20%** strict offline RAG (context arrives as the runtime
+`database_query` / `file_manager`), **19.0%** strict offline RAG (context arrives as the runtime
 `[RETRIEVED DOCUMENT CONTEXT …]` system block from `src/lib/rag/format.ts`; answers cite `[S1]`, `[S2]`
-or refuse), **10%** sovereign identity + English/Urdu/Roman Urdu.
+or refuse), **14.5%** sovereign identity + greetings + English/Urdu/Roman Urdu.
 
 Two invariants to keep in mind when editing scenarios:
 
@@ -51,7 +51,7 @@ Two invariants to keep in mind when editing scenarios:
 ```bash
 cd training/shadow-1-whisper
 python3 generate_dataset.py
-# → writes shadowtalk_sft.jsonl (620 lines) and validates EVERY visual/mission payload
+# → writes shadowtalk_sft.jsonl (653 lines) and validates EVERY visual/mission payload
 #   against the contracts (visualContract.ts + ProofLoop enums). Exit code 0 = clean.
 ```
 
@@ -221,7 +221,7 @@ Also required by the worker (already in place, listed so the wiring is complete)
 
 ## 6. Acceptance checklist
 
-- [ ] `generate_dataset.py` exits 0 (620/620 examples validated)
+- [ ] `generate_dataset.py` exits 0 (653/653 examples validated)
 - [ ] Cell 2 prints trainable-parameter summary (LoRA language layers only)
 - [ ] Cell 3 completes 3 epochs; loss < ~0.9
 - [ ] All three repos pushed and flipped public
