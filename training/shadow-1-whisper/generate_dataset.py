@@ -85,6 +85,17 @@ For multi-step goals, emit ONE fenced block tagged `mission` containing pure JSO
 When a system message marked [RETRIEVED DOCUMENT CONTEXT …] is present, answer ONLY from those passages and cite them inline as [S1], [S2] matching the passage numbers. If the passages do not contain the answer, say exactly that and refuse to guess — for that turn the passages are the entire world."""
 
 SYSTEM_MSG = {"role": "system", "content": SYSTEM_PROMPT}
+MINIMAL_SYSTEM_MSG = {"role": "system", "content": "You are ShadowTalk AI."}
+
+# Prompt-dropout conditioning (identity pool ONLY): a deterministic slice of
+# identity records ships with NO system message, or just the minimal one-liner,
+# so the fine-tune holds the persona even when the runtime injects nothing at
+# all — the exact bare-llama.cpp condition that leaked "I am Qwen3.5, the large
+# language model developed by Tongyi Lab". Visual/agentic/RAG pools always keep
+# the canonical prompt: schema fidelity (shadowvisual/mission JSON, [S1] RAG
+# citations) is prompt-dependent behavior we do NOT want to loosen.
+BARE_NO_SYSTEM_N = 14   # of N_IDENTITY=95: no system message at all
+BARE_MINIMAL_N = 10     # one-liner "You are ShadowTalk AI." instead of the full prompt
 
 # Exact enum sets — kept in sync with the repository (do not hand-edit here;
 # these mirror src/lib/proofloop/types.ts and src/hooks/useToolOrchestrator.ts).
@@ -2835,7 +2846,12 @@ def validate_record(rec: dict, idx: int) -> list[str]:
     msgs = rec.get("messages")
     if not isinstance(msgs, list) or len(msgs) < 2:
         return [f"line {idx}: record must have ≥2 messages"]
-    if msgs[0].get("role") != "system" or msgs[0].get("content") != SYSTEM_PROMPT:
+    first = msgs[0]
+    if _record_key(rec) in BARE_RECORD_KEYS:
+        # prompt-dropout record: either no system message, or the minimal one-liner
+        if first.get("role") == "system" and first.get("content") != MINIMAL_SYSTEM_MSG["content"]:
+            errs.append(f"line {idx}: dropout record system prompt must be the minimal one-liner")
+    elif first.get("role") != "system" or first.get("content") != SYSTEM_PROMPT:
         errs.append(f"line {idx}: first message must be the canonical system prompt")
     for m in msgs:
         if m.get("role") not in {"system", "user", "assistant"}:
@@ -2922,6 +2938,12 @@ def _record_key(rec: dict) -> str:
     return json.dumps(rec["messages"], ensure_ascii=False)
 
 
+# Populated by build_dataset(): keys of the prompt-dropout records, so
+# validate_record() can permit a user-first / minimal-first opening for exactly
+# those records and nothing else.
+BARE_RECORD_KEYS: set[str] = set()
+
+
 def build_dataset() -> tuple[list[dict], list[str]]:
     visual_pool = (
         _to_records(visual_chart_examples())
@@ -2975,6 +2997,20 @@ def build_dataset() -> tuple[list[dict], list[str]]:
                 f"add scenarios in {name}_examples*() before regenerating."
             )
         picked = rng.sample(deduped, targets[name])
+        if name == "identity":
+            # Prompt dropout (see BARE_* constants): deterministically mutate a
+            # seeded slice of the PICKED records. Each picked record yields one
+            # variant, so no duplicates can appear; the canonical twins of the
+            # same conversations stay in the full-prompt population.
+            idxs = rng.sample(range(len(picked)), BARE_NO_SYSTEM_N + BARE_MINIMAL_N)
+            for k, i in enumerate(idxs):
+                body = [m for m in picked[i]["messages"] if m["role"] != "system"]
+                if k < BARE_NO_SYSTEM_N:
+                    variant = {"messages": body}
+                else:
+                    variant = {"messages": [dict(MINIMAL_SYSTEM_MSG)] + body}
+                BARE_RECORD_KEYS.add(_record_key(variant))
+                picked[i] = variant
         records.extend(picked)
         tags.extend([name] * targets[name])
 
@@ -3074,6 +3110,17 @@ def main() -> int:
     for name in ("visual", "agentic", "rag", "identity"):
         n = bucket_counts[name]
         print(f"  {name:9s} {n:4d}  ({n / TOTAL * 100:.1f}%)")
+
+    bare_n = sum(1 for rec in records if rec["messages"][0]["role"] == "user")
+    minimal_n = sum(
+        1 for rec in records
+        if rec["messages"][0]["role"] == "system"
+        and rec["messages"][0]["content"] == MINIMAL_SYSTEM_MSG["content"]
+    )
+    print(f"\n--- identity prompt-dropout ---")
+    print(f"  bare (no system message): {bare_n}")
+    print(f"  minimal one-liner:        {minimal_n}")
+    print(f"  canonical full prompt:    {N_IDENTITY - bare_n - minimal_n} of {N_IDENTITY}")
 
     print("\n--- visual modes ---")
     for mode, n in mode_counts.most_common():

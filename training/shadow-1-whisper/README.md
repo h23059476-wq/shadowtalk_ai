@@ -29,6 +29,13 @@ in the REAL runtime tool-card formats — assistant-turn cards from `ChatbotPage
 `[RETRIEVED DOCUMENT CONTEXT …]` system block from `src/lib/rag/format.ts`; answers cite `[S1]`, `[S2]`
 or refuse), **14.5%** sovereign identity + greetings + English/Urdu/Roman Urdu.
 
+Within the identity slice, **24 records are prompt-dropout variants** — 14 with **no**
+system message and 10 with the one-liner `"You are ShadowTalk AI."` — so the fine-tune
+holds the persona even when the runtime injects nothing at all (the exact bare-llama.cpp
+condition that leaked "I am Qwen3.5 … Tongyi Lab"). Visual / agentic / RAG records always
+keep the canonical prompt: schema fidelity (fenced JSON, `[S1]` citations) must stay
+prompt-anchored.
+
 Two invariants to keep in mind when editing scenarios:
 
 - **Interception guarantee** — every tool-card turn is a *context* turn, not a generation target. The
@@ -270,8 +277,9 @@ Qwen/Tongyi bleed-through — that is the dataset gap fixed by commit `abde1647`
 "are you made by Alibaba/Tongyi" denials, greeting→identity multi-turns). With
 `shadowtalk.txt` injected, replies should hold the ShadowTalk persona — instruction
 following survives the fine-tune. After the next retrain + GGUF export, the bare baseline
-is expected to `PASS` too: the persona is baked into the weights and no longer depends on
-the injected prompt.
+is expected to `PASS` too: the persona is baked into the weights (24 identity records train
+with no / minimal system prompt — prompt dropout), so it no longer depends on the
+injected prompt.
 
 To regenerate `shadowtalk.txt` after editing the canonical prompt (never hand-edit it —
 it must stay byte-identical to training):
