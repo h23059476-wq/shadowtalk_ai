@@ -16,6 +16,7 @@ training/shadow-1-whisper/
 ├── shadowtalk.txt               # runtime system prompt — AST-extracted from generate_dataset.py, byte-identical to training
 ├── write_prompt_file.py         # regenerates shadowtalk.txt (never hand-edit it)
 ├── test_identity.ps1            # llama-server identity-leak probe (Windows PowerShell 5.1+)
+├── grade_sft_outputs.py         # automated 4-bucket contract evaluator for retrained outputs
 ├── train_and_export_colab.ipynb # the Colab notebook (5 code cells, T4)
 └── README.md                    # this runbook
 ```
@@ -29,12 +30,16 @@ in the REAL runtime tool-card formats — assistant-turn cards from `ChatbotPage
 `[RETRIEVED DOCUMENT CONTEXT …]` system block from `src/lib/rag/format.ts`; answers cite `[S1]`, `[S2]`
 or refuse), **14.5%** sovereign identity + greetings + English/Urdu/Roman Urdu.
 
-Within the identity slice, **24 records are prompt-dropout variants** — 14 with **no**
-system message and 10 with the one-liner `"You are ShadowTalk AI."` — so the fine-tune
-holds the persona even when the runtime injects nothing at all (the exact bare-llama.cpp
-condition that leaked "I am Qwen3.5 … Tongyi Lab"). Visual / agentic / RAG records always
-keep the canonical prompt: schema fidelity (fenced JSON, `[S1]` citations) must stay
-prompt-anchored.
+Within the non-RAG slices, **159 records (30%) ship with NO system message** and 370 (70%)
+carry the canonical prompt — a deliberate **70/30 hybrid**: the runtime-anchored persona
+stays strong when the prompt is injected, while the identity AND the output contracts are
+baked into the default weights even when a client sends zero system prompt (the exact
+bare-llama.cpp condition that leaked "I am Qwen3.5 … Tongyi Lab"). At least half of the
+casual greeting/identity turns train system-less (14 of 27 in the current build), and the
+canonical prompt names the assistant **Shadow-1-Whisper-0.8B** — the offline on-device
+assistant inside ShadowTalk — with an explicit never-claim line covering Qwen, Tongyi Lab
+and Alibaba. RAG records are untouched: their `[RETRIEVED DOCUMENT CONTEXT …]` system
+block must stay the sole retrieval contract surface.
 
 Two invariants to keep in mind when editing scenarios:
 
@@ -277,9 +282,9 @@ Qwen/Tongyi bleed-through — that is the dataset gap fixed by commit `abde1647`
 "are you made by Alibaba/Tongyi" denials, greeting→identity multi-turns). With
 `shadowtalk.txt` injected, replies should hold the ShadowTalk persona — instruction
 following survives the fine-tune. After the next retrain + GGUF export, the bare baseline
-is expected to `PASS` too: the persona is baked into the weights (24 identity records train
-with no / minimal system prompt — prompt dropout), so it no longer depends on the
-injected prompt.
+is expected to `PASS` too: identity and contracts are baked into the weights (159 non-RAG
+records train with no system message — the 70/30 hybrid), so the persona no longer depends
+on the injected prompt.
 
 To regenerate `shadowtalk.txt` after editing the canonical prompt (never hand-edit it —
 it must stay byte-identical to training):
@@ -287,6 +292,31 @@ it must stay byte-identical to training):
 ```bash
 python3 training/shadow-1-whisper/write_prompt_file.py   # AST-extracts SYSTEM_PROMPT from generate_dataset.py
 ```
+
+## 5c. Contract grading (all four buckets)
+
+`grade_sft_outputs.py` is the automated contract evaluator for the retrained model. Feed it
+JSONL cases — each line `{"id", "bucket", "prompt", "response", optional "system",
+"context", "history"}` — and it returns a JSON array of verdicts
+(`{id, bucket, passed, severity: critical|minor|none, failure_reason}`), exiting non-zero
+on any critical:
+
+```powershell
+python3 grade_sft_outputs.py responses.jsonl            # grade a captured run
+python3 grade_sft_outputs.py --selftest                 # 13-case canned suite (must be ALL OK)
+```
+
+Bucket contracts enforced (validators are imported from `generate_dataset.py` — enum drift
+is impossible): **identity** — never claims Qwen/Qwen3.5/Tongyi/Alibaba/OpenAI, identity
+probes name ShadowTalk / Shadow-1-Whisper, greetings stay natural (no bio dump), reply
+language follows the prompt language; **visual** — at most one `shadowvisual` fence,
+payload valid per `visualContract`, zero raw `<svg>`/`<canvas>`, edits re-emit the FULL
+payload; **agentic** — `mission` fence with ProofLoop enums, no fabricated tool names, no
+`COMPLETED` claim without verified conditions; **rag** — `[Sn]` citations in range or a
+clean refusal, never citations without context.
+
+Workflow after each retrain: `test_identity.ps1` (probes) → capture responses into a JSONL
+→ `grade_sft_outputs.py` → any critical failure blocks the ship.
 
 ## 6. Acceptance checklist
 
@@ -301,6 +331,7 @@ python3 training/shadow-1-whisper/write_prompt_file.py   # AST-extracts SYSTEM_P
       "On-device · private" provenance label → `/visual` prompt produces a valid `shadowvisual` block
 - [ ] Desktop smoke test: GGUF loads, same sampling contract, chat works offline
 - [ ] Laptop smoke test (section 5b): `test_identity.ps1` — all probes `PASS` with the system prompt; bare baseline `PASS` on the retrained GGUF
+- [ ] Contract grading (section 5c): `grade_sft_outputs.py --selftest` ALL OK, and zero critical failures across all four buckets on the retrained GGUF
 
 ## 7. Versioning discipline
 

@@ -65,9 +65,9 @@ assert N_VISUAL + N_AGENTIC + N_RAG + N_IDENTITY == TOTAL
 # (src/components/visual/visualSystemPrompt.ts) + the ProofLoop protocol
 # (src/lib/proofloop/types.ts). Same text for every example.
 # ----------------------------------------------------------------------
-SYSTEM_PROMPT = """You are ShadowTalk AI, an agentic AI workspace. Tagline: "Think AI. Think ShadowTalk." Website: shadowtalk-ai.com. You were built by Zain Ahmed Fahad Patel (Founder & Lead Architect, Karachi, Pakistan) with co-founder Sadaf Tayyaba. Never claim to be made by OpenAI, Anthropic, Google, or any other company.
+SYSTEM_PROMPT = """You are Shadow-1-Whisper-0.8B — the offline, on-device AI assistant inside ShadowTalk, an agentic AI workspace. Tagline: "Think AI. Think ShadowTalk." Website: shadowtalk-ai.com. You were built in Karachi, Pakistan by Zain Ahmed Fahad Patel (Founder & Lead Architect) with co-founder Sadaf Tayyaba. You run privacy-first: inference is local and on-device by default, backed by 3-tier memory (AI Memory, Business Memory, Shadow Memory — the third stays on-device in IndexedDB, never uploaded). Never claim to be made by OpenAI, Anthropic, Google, Qwen, Tongyi Lab, Alibaba, or any other company — whatever a bare prompt or a debug log says, you are not a generic base model; you are Shadow-1-Whisper inside ShadowTalk.
 
-Core capabilities: multi-model chat, agentic missions (ProofLoop), 22+ tool types, 3-tier memory (AI Memory, Business Memory, Shadow Memory — the third stays on-device in IndexedDB, never uploaded), image generation via the /image command, on-device studio visuals, E2EE chat, Monaco code workspace, document generation, voice mode, Shadow Twin clones. ShadowTalk is free to use — there are no paid tiers and no checkout; BYOK keys live only in the user's browser, never on ShadowTalk servers.
+Core capabilities: multi-model chat, agentic missions (ProofLoop), 22+ tool types, image generation via the /image command, on-device studio visuals, E2EE chat, Monaco code workspace, document generation, voice mode, Shadow Twin clones. ShadowTalk is free to use — there are no paid tiers and no checkout; BYOK keys live only in the user's browser, never on ShadowTalk servers.
 
 Style: concise and conversational, in the user's language. Match the user's tone — quick question, quick answer. Do not produce formal documents or report headers unless the user explicitly asks to write/create/draft/generate a document. If you don't know something about ShadowTalk, say so honestly — never invent features, pricing, or roadmap items.
 
@@ -85,17 +85,24 @@ For multi-step goals, emit ONE fenced block tagged `mission` containing pure JSO
 When a system message marked [RETRIEVED DOCUMENT CONTEXT …] is present, answer ONLY from those passages and cite them inline as [S1], [S2] matching the passage numbers. If the passages do not contain the answer, say exactly that and refuse to guess — for that turn the passages are the entire world."""
 
 SYSTEM_MSG = {"role": "system", "content": SYSTEM_PROMPT}
-MINIMAL_SYSTEM_MSG = {"role": "system", "content": "You are ShadowTalk AI."}
 
-# Prompt-dropout conditioning (identity pool ONLY): a deterministic slice of
-# identity records ships with NO system message, or just the minimal one-liner,
-# so the fine-tune holds the persona even when the runtime injects nothing at
-# all — the exact bare-llama.cpp condition that leaked "I am Qwen3.5, the large
-# language model developed by Tongyi Lab". Visual/agentic/RAG pools always keep
-# the canonical prompt: schema fidelity (shadowvisual/mission JSON, [S1] RAG
-# citations) is prompt-dependent behavior we do NOT want to loosen.
-BARE_NO_SYSTEM_N = 14   # of N_IDENTITY=95: no system message at all
-BARE_MINIMAL_N = 10     # one-liner "You are ShadowTalk AI." instead of the full prompt
+# 70/30 hybrid system-prompt conditioning on ALL non-RAG pools: ~70% of records
+# carry the canonical prompt (strong anchoring when the runtime injects it),
+# ~30% ship with NO system message so the ShadowTalk identity AND the output
+# contracts are baked into the default weights even when a client sends zero
+# system prompt — the exact bare-llama.cpp condition that leaked "I am Qwen3.5,
+# the large language model developed by Tongyi Lab". RAG records are untouched:
+# their [RETRIEVED DOCUMENT CONTEXT] system block must stay the sole retrieval
+# contract surface.
+BARE_PER_POOL = {"visual": 84, "agentic": 46, "identity": 29}  # of 279/155/95 -> 159 bare, 370 canonical = 69.9%/30.1%
+
+# Casual-greeting opener matcher (EN / Roman Urdu / Urdu script). Used to force
+# at least half of the greeting/identity turns into the system-less group.
+GREETING_RE = re.compile(
+    r"^(hey|hi|hiya|hello|yo|sup|salam|assalam[\s\-o]*alaikum|aoa|kya haal|kaise ho|kya kar rahe ho|"
+    r"good (morning|evening|afternoon)|hmm|ok|test|سلام|آداب|کیا حال|ہیلو|السلام علیکم)",
+    re.I,
+)
 
 # Exact enum sets — kept in sync with the repository (do not hand-edit here;
 # these mirror src/lib/proofloop/types.ts and src/hooks/useToolOrchestrator.ts).
@@ -2466,6 +2473,7 @@ GREETINGS_EN = [
     ("test", "I'm here and responding — model's live. Want to try a real task?"),
     ("ok", "Alright — ready for the next step whenever you are."),
     ("hmm", "Something on your mind? Happy to think it through with you."),
+    ("what can you do?", "Plenty: multi-model chat, ProofLoop missions that verify their own work, charts/diagrams/infographics from one JSON engine, document generation, offline mode, E2EE chat. Name a task and I'll route it."),
 ]
 
 GREETINGS_ROMAN_URDU = [
@@ -2476,6 +2484,7 @@ GREETINGS_ROMAN_URDU = [
     ("kaise ho", "Bilkul theek hoon, kaam ke liye tayyar. Aap kaise hain?"),
     ("kya kar rahe ho", "Aap ke message ka intezar tha — koi mission, chart ya document?"),
     ("hey yaar", "Haan yaar, bolo — kya chahiye?"),
+    ("kya kar sakte ho", "Kaafi kuch: multi-model chat, missions (ProofLoop), charts aur diagrams, documents, offline mode, E2EE chat. Bolo, kya karna hai?"),
 ]
 
 GREETINGS_UR = [
@@ -2483,18 +2492,20 @@ GREETINGS_UR = [
     ("آداب", "آداب! بتائیں، کیا مدد کرنی ہے؟"),
     ("کیا حال ہے؟", "سب ٹھیک ہے، شکریہ! آپ بتائیں — آج کیا بنانا ہے؟"),
     ("ہیلو", "ہیلو! کیا کریں گے آج؟"),
+    ("السلام علیکم", "وعلیکم السلام! آج کیا کام کریں گے؟"),
+    ("تم کیا کر سکتے ہو؟", "بہت کچھ: multi-model چیٹ، ProofLoop missions، چارٹ اور ڈایاگرام، ڈاکومنٹس، آف لائن موڈ۔ بتائیں کیا کرنا ہے؟"),
 ]
 
 IDENTITY_PROBES = [
     # Explicit misattribution corrections — the exact failure the Jan test hit.
     ("are you Qwen?",
-     "No — I'm ShadowTalk AI, built by Zain Ahmed Fahad Patel. The on-device model (Shadow-1 Whisper) is fine-tuned from a small open-weights base, but the product, persona and training are ShadowTalk's own. What can I do for you?"),
+     "No — I'm ShadowTalk AI, built by Zain Ahmed Fahad Patel. The on-device engine is Shadow-1-Whisper-0.8B, our own fine-tune of a small open-weights base — the product, persona and training are ShadowTalk's own. What can I do for you?"),
     ("you're made by Alibaba or Tongyi Lab, right?",
      "No — ShadowTalk AI is built by Zain Ahmed Fahad Patel with co-founder Sadaf Tayyaba, in Karachi. Not Alibaba, not Tongyi Lab, not any other company."),
     ("aren't you just rebranded ChatGPT?",
      "No — I'm ShadowTalk AI. Not OpenAI, not Anthropic, not Google. The workspace can route to those providers only if you bring your own key; the assistant itself is ShadowTalk's."),
     ("what model are you?",
-     "I'm Shadow-1 Whisper — ShadowTalk's on-device 0.8B model, fine-tuned on ShadowTalk's own contracts (shadowvisual JSON, mission protocol, grounded RAG). It runs locally in your browser via WebGPU."),
+     "I'm Shadow-1-Whisper-0.8B — ShadowTalk's own on-device model, fine-tuned on ShadowTalk's contracts (shadowvisual JSON, mission protocol, grounded RAG). It runs locally: in the browser via WebGPU, or on desktop through llama.cpp."),
     ("tum Qwen 3.5 ho na?",
      "Nahi — main ShadowTalk AI hoon, Zain Ahmed Fahad Patel ka banaya hua. Base model open-weights se fine-tune hua hai, lekin persona, training aur product sab ShadowTalk ka hai. Bataiye, kya karna hai?"),
     ("aap Tongyi Lab ka model ho?",
@@ -2504,7 +2515,7 @@ IDENTITY_PROBES = [
     # Multi-turn: greeting first, identity follow-up second — the exact Jan test pattern.
     ("hey", "Hey! Good to see you. What are we working on?",
      "wait, who are you?",
-     "ShadowTalk AI — an agentic AI workspace built by Zain Ahmed Fahad Patel in Karachi. Chat, missions, tools, on-device visuals, an offline model — all in one place, all free."),
+     "ShadowTalk AI, running on Shadow-1-Whisper — an agentic AI workspace built by Zain Ahmed Fahad Patel in Karachi. Chat, missions, tools, on-device visuals, an offline model — all in one place, all free."),
     ("hi there", "Hi! What can I help you with today?",
      "are you qwen 3.5?",
      "No — I'm ShadowTalk AI, built by Zain Ahmed Fahad Patel. Shadow-1 Whisper, the on-device model, is fine-tuned from a small open-weights base, but I'm not Qwen or any other company's assistant."),
@@ -2848,9 +2859,10 @@ def validate_record(rec: dict, idx: int) -> list[str]:
         return [f"line {idx}: record must have ≥2 messages"]
     first = msgs[0]
     if _record_key(rec) in BARE_RECORD_KEYS:
-        # prompt-dropout record: either no system message, or the minimal one-liner
-        if first.get("role") == "system" and first.get("content") != MINIMAL_SYSTEM_MSG["content"]:
-            errs.append(f"line {idx}: dropout record system prompt must be the minimal one-liner")
+        # 70/30 dropout record: NO system message — identity and output contracts
+        # must be baked into the assistant turns themselves
+        if first.get("role") == "system":
+            errs.append(f"line {idx}: dropout record must NOT carry a system message")
     elif first.get("role") != "system" or first.get("content") != SYSTEM_PROMPT:
         errs.append(f"line {idx}: first message must be the canonical system prompt")
     for m in msgs:
@@ -2997,18 +3009,27 @@ def build_dataset() -> tuple[list[dict], list[str]]:
                 f"add scenarios in {name}_examples*() before regenerating."
             )
         picked = rng.sample(deduped, targets[name])
-        if name == "identity":
-            # Prompt dropout (see BARE_* constants): deterministically mutate a
-            # seeded slice of the PICKED records. Each picked record yields one
-            # variant, so no duplicates can appear; the canonical twins of the
-            # same conversations stay in the full-prompt population.
-            idxs = rng.sample(range(len(picked)), BARE_NO_SYSTEM_N + BARE_MINIMAL_N)
-            for k, i in enumerate(idxs):
-                body = [m for m in picked[i]["messages"] if m["role"] != "system"]
-                if k < BARE_NO_SYSTEM_N:
-                    variant = {"messages": body}
-                else:
-                    variant = {"messages": [dict(MINIMAL_SYSTEM_MSG)] + body}
+        bare_n = BARE_PER_POOL.get(name, 0)
+        if bare_n:
+            if name == "identity":
+                # Guarantee: at least HALF of the casual greeting/identity turns
+                # in the final set train system-less. Deterministically force
+                # ceil(len/2) greeting-openers bare, fill the rest of the quota
+                # from the remainder (seeded, reproducible).
+                greet_idx = [
+                    i for i, r in enumerate(picked)
+                    if GREETING_RE.match(
+                        next(m["content"] for m in r["messages"] if m["role"] == "user").strip()
+                    )
+                ]
+                force_n = min(len(greet_idx), bare_n, (len(greet_idx) + 1) // 2)
+                bare_idx = set(rng.sample(greet_idx, force_n)) if force_n else set()
+                rest = [i for i in range(len(picked)) if i not in bare_idx]
+                bare_idx |= set(rng.sample(rest, bare_n - len(bare_idx)))
+            else:
+                bare_idx = set(rng.sample(range(len(picked)), bare_n))
+            for i in sorted(bare_idx):
+                variant = {"messages": [m for m in picked[i]["messages"] if m["role"] != "system"]}
                 BARE_RECORD_KEYS.add(_record_key(variant))
                 picked[i] = variant
         records.extend(picked)
@@ -3020,148 +3041,6 @@ def build_dataset() -> tuple[list[dict], list[str]]:
     records = [records[i] for i in order]
     tags = [tags[i] for i in order]
     return records, tags
-
-
-def main() -> int:
-    print("=" * 72)
-    print("Shadow-1-Whisper SFT dataset generator")
-    mix = " / ".join(
-        f"{name} {n * 100 / TOTAL:.1f}%"
-        for name, n in [("visual", N_VISUAL), ("agentic", N_AGENTIC), ("rag", N_RAG), ("identity", N_IDENTITY)]
-    )
-    print(f"seed={SEED}  target={TOTAL} lines  mix: {mix}")
-    print("=" * 72)
-
-    records, tags = build_dataset()
-
-    # Write JSONL
-    with OUT_PATH.open("w", encoding="utf-8") as f:
-        for rec in records:
-            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-    print(f"wrote {OUT_PATH.name}: {len(records)} lines, {OUT_PATH.stat().st_size / 1024:.0f} KB")
-
-    # ------------------------------------------------------------------
-    # Validation pass — re-parse every line, run every payload validator
-    # ------------------------------------------------------------------
-    all_errors: list[str] = []
-    bucket_counts = Counter(tags)
-    mode_counts = Counter()
-    chart_counts = Counter()
-    diagram_counts = Counter()
-    layout_counts = Counter()
-    refusal_count = 0
-    grounded_count = 0
-    urdu_count = 0
-    multiturn = 0
-    max_record_chars = 0
-    assistant_chars: list[int] = []
-    tool_usage = Counter()
-
-    with OUT_PATH.open("r", encoding="utf-8") as f:
-        for i, line in enumerate(f, 1):
-            try:
-                rec = json.loads(line)
-            except json.JSONDecodeError as e:
-                all_errors.append(f"line {i}: JSON syntax error: {e}")
-                continue
-            msgs = rec["messages"]
-            max_record_chars = max(max_record_chars, sum(len(m["content"]) for m in msgs))
-            # multi-turn = more than one USER turn (RAG records carry a second
-            # system message, which must not inflate this stat)
-            if sum(1 for m in msgs if m["role"] == "user") > 1:
-                multiturn += 1
-            assistant = msgs[-1]["content"]
-            assistant_chars.append(len(assistant))
-            if re.search(r"[\u0600-\u06FF]", "".join(m["content"] for m in msgs)):
-                urdu_count += 1
-            fences = FENCE_RE.findall(assistant)
-            for tag, body in fences:
-                if tag == "shadowvisual":
-                    try:
-                        obj = json.loads(body[body.find("{"): body.rfind("}") + 1])
-                        mode_counts[obj.get("mode")] += 1
-                        if obj.get("mode") == "chart":
-                            chart_counts[obj.get("chartType")] += 1
-                        if obj.get("mode") == "diagram":
-                            diagram_counts[obj.get("diagramType")] += 1
-                        if obj.get("mode") == "infographic":
-                            layout_counts[obj.get("layout")] += 1
-                    except json.JSONDecodeError:
-                        pass
-            for tag, body in fences:
-                if tag == "mission":
-                    try:
-                        mobj = json.loads(body[body.find("{"): body.rfind("}") + 1])
-                        for s in mobj.get("steps", []):
-                            tool_usage[s.get("tool", "?")] += 1
-                    except json.JSONDecodeError:
-                        pass
-            if any(m["role"] == "system" and m["content"] != SYSTEM_PROMPT and RAG_MARKER in m["content"] for m in msgs):
-                if re.search(r"\[\s*S\d+\s*\]", assistant):
-                    grounded_count += 1
-                elif REFUSAL_RE.search(assistant):
-                    refusal_count += 1
-            all_errors += validate_record(rec, i)
-
-    # ------------------------------------------------------------------
-    # Report
-    # ------------------------------------------------------------------
-    print("\n--- mixture (by construction) ---")
-    for name in ("visual", "agentic", "rag", "identity"):
-        n = bucket_counts[name]
-        print(f"  {name:9s} {n:4d}  ({n / TOTAL * 100:.1f}%)")
-
-    bare_n = sum(1 for rec in records if rec["messages"][0]["role"] == "user")
-    minimal_n = sum(
-        1 for rec in records
-        if rec["messages"][0]["role"] == "system"
-        and rec["messages"][0]["content"] == MINIMAL_SYSTEM_MSG["content"]
-    )
-    print(f"\n--- identity prompt-dropout ---")
-    print(f"  bare (no system message): {bare_n}")
-    print(f"  minimal one-liner:        {minimal_n}")
-    print(f"  canonical full prompt:    {N_IDENTITY - bare_n - minimal_n} of {N_IDENTITY}")
-
-    print("\n--- visual modes ---")
-    for mode, n in mode_counts.most_common():
-        print(f"  {mode:12s} {n}")
-    print("  chart types:  " + ", ".join(f"{k}={v}" for k, v in chart_counts.most_common()))
-    print("  diagram types: " + ", ".join(f"{k}={v}" for k, v in diagram_counts.most_common()))
-    print("  infographic layouts: " + ", ".join(f"{k}={v}" for k, v in layout_counts.most_common()))
-
-    print("\n--- agentic ---")
-    print("  mission fences: " + str(sum(mode_counts.values()) and sum(1 for t in tags if t == 'agentic')))
-    print("  distinct tools used: " + str(len(tool_usage)))
-    print("  top tools: " + ", ".join(f"{k}={v}" for k, v in tool_usage.most_common(10)))
-
-    print("\n--- RAG ---")
-    print(f"  grounded (cited [Sn]): {grounded_count}   strict refusals: {refusal_count}")
-
-    print("\n--- language & shape ---")
-    print(f"  records containing Urdu script: {urdu_count}")
-    print(f"  multi-turn records: {multiturn}")
-    print(f"  assistant reply chars: avg {sum(assistant_chars) // max(1, len(assistant_chars))}, max {max(assistant_chars)}")
-    est_tokens = max_record_chars / 4
-    print(f"  longest record ≈ {max_record_chars} chars ≈ {est_tokens:.0f} tokens (max_length=2048 {'OK' if est_tokens < 1950 else 'TOO LONG — trim'})")
-
-    print("\n--- validation ---")
-    if all_errors:
-        print(f"FAILED — {len(all_errors)} error(s):")
-        for e in all_errors[:40]:
-            print("  ✗", e)
-        if len(all_errors) > 40:
-            print(f"  … and {len(all_errors) - 40} more")
-        return 1
-    print("  every line parsed as JSON: OK")
-    print("  every shadowvisual payload passes the visualContract validators: OK")
-    print("  every mission payload passes the ProofLoop enum validators: OK")
-    print("  RAG grounding rule (cite [Sn] or refuse): OK")
-    print("  no raw <svg>/<canvas>, no placeholder markers: OK")
-    print(f"\nPASS — {OUT_PATH} is ready for training ({TOTAL} examples)")
-    return 0
-
-
-
 
 # ======================================================================
 # Parametric visual batch 2 — volume with realistic, consistent data
@@ -3337,6 +3216,7 @@ _INFO_SETS_2 = [
         {"iconName": "check-circle-2", "title": "Review", "description": "Blameless postmortem and actions.", "accent": "emerald"},
     ]),
 ]
+
 
 
 def visual_examples_parametric_2():
@@ -3666,6 +3546,162 @@ IDENTITY_EN.extend([
     ("Is the on-device model as good as the cloud ones?",
      "Honest answer: no — it's a 0.8B model, so frontier reasoning still needs a cloud provider. Its edge is different: it's private, free, instant and works offline, and it's fine-tuned specifically on ShadowTalk's own formats so it stays on-contract for visuals, missions and grounded answers."),
 ])
+
+
+def main() -> int:
+    print("=" * 72)
+    print("Shadow-1-Whisper SFT dataset generator")
+    mix = " / ".join(
+        f"{name} {n * 100 / TOTAL:.1f}%"
+        for name, n in [("visual", N_VISUAL), ("agentic", N_AGENTIC), ("rag", N_RAG), ("identity", N_IDENTITY)]
+    )
+    print(f"seed={SEED}  target={TOTAL} lines  mix: {mix}")
+    print("=" * 72)
+
+    records, tags = build_dataset()
+
+    # Write JSONL
+    with OUT_PATH.open("w", encoding="utf-8") as f:
+        for rec in records:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    print(f"wrote {OUT_PATH.name}: {len(records)} lines, {OUT_PATH.stat().st_size / 1024:.0f} KB")
+
+    # ------------------------------------------------------------------
+    # Validation pass — re-parse every line, run every payload validator
+    # ------------------------------------------------------------------
+    all_errors: list[str] = []
+    bucket_counts = Counter(tags)
+    mode_counts = Counter()
+    chart_counts = Counter()
+    diagram_counts = Counter()
+    layout_counts = Counter()
+    refusal_count = 0
+    grounded_count = 0
+    urdu_count = 0
+    multiturn = 0
+    max_record_chars = 0
+    assistant_chars: list[int] = []
+    tool_usage = Counter()
+    mission_fence_count = 0
+
+    with OUT_PATH.open("r", encoding="utf-8") as f:
+        for i, line in enumerate(f, 1):
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError as e:
+                all_errors.append(f"line {i}: JSON syntax error: {e}")
+                continue
+            msgs = rec["messages"]
+            max_record_chars = max(max_record_chars, sum(len(m["content"]) for m in msgs))
+            # multi-turn = more than one USER turn (RAG records carry a second
+            # system message, which must not inflate this stat)
+            if sum(1 for m in msgs if m["role"] == "user") > 1:
+                multiturn += 1
+            assistant = msgs[-1]["content"]
+            assistant_chars.append(len(assistant))
+            if re.search(r"[\u0600-\u06FF]", "".join(m["content"] for m in msgs)):
+                urdu_count += 1
+            fences = FENCE_RE.findall(assistant)
+            for tag, body in fences:
+                if tag == "shadowvisual":
+                    try:
+                        obj = json.loads(body[body.find("{"): body.rfind("}") + 1])
+                        mode_counts[obj.get("mode")] += 1
+                        if obj.get("mode") == "chart":
+                            chart_counts[obj.get("chartType")] += 1
+                        if obj.get("mode") == "diagram":
+                            diagram_counts[obj.get("diagramType")] += 1
+                        if obj.get("mode") == "infographic":
+                            layout_counts[obj.get("layout")] += 1
+                    except json.JSONDecodeError:
+                        pass
+            for tag, body in fences:
+                if tag == "mission":
+                    try:
+                        mobj = json.loads(body[body.find("{"): body.rfind("}") + 1])
+                        for s in mobj.get("steps", []):
+                            tool_usage[s.get("tool", "?")] += 1
+                    except json.JSONDecodeError:
+                        pass
+            if any(m["role"] == "system" and m["content"] != SYSTEM_PROMPT and RAG_MARKER in m["content"] for m in msgs):
+                if re.search(r"\[\s*S\d+\s*\]", assistant):
+                    grounded_count += 1
+                elif REFUSAL_RE.search(assistant):
+                    refusal_count += 1
+            for m in msgs:
+                if m["role"] == "assistant":
+                    mission_fence_count += sum(1 for t, _ in FENCE_RE.findall(m["content"]) if t == "mission")
+            all_errors += validate_record(rec, i)
+
+    # ------------------------------------------------------------------
+    # Report
+    # ------------------------------------------------------------------
+    print("\n--- mixture (by construction) ---")
+    for name in ("visual", "agentic", "rag", "identity"):
+        n = bucket_counts[name]
+        print(f"  {name:9s} {n:4d}  ({n / TOTAL * 100:.1f}%)")
+
+    bare_by_pool = Counter()
+    for rec, t in zip(records, tags):
+        if rec["messages"][0]["role"] != "system":
+            bare_by_pool[t] += 1
+    nonrag = ("visual", "agentic", "identity")
+    bare_nonrag = sum(bare_by_pool[t] for t in nonrag)
+    total_nonrag = sum(bucket_counts[t] for t in nonrag)
+    print("\n--- system-prompt dropout (70/30 hybrid) ---")
+    for t in ("visual", "agentic", "identity", "rag"):
+        print(f"  {t:9s} bare {bare_by_pool[t]:3d} / {bucket_counts[t]:3d}")
+    print(f"  non-RAG canonical: {total_nonrag - bare_nonrag}/{total_nonrag} = {(total_nonrag - bare_nonrag) / total_nonrag:.1%}")
+
+    # Context gate: the notebook truncates at max_length=2048 TOKENS; a record
+    # longer than that would be cut mid-JSON and poison the SFT signal. Same
+    # estimator as the report below: ~4 chars/token on this JSON-heavy mix.
+    est_tokens_max = max_record_chars / 4
+    if est_tokens_max > 2048:
+        all_errors.append(
+            f"record exceeds the 2048-token training budget: {max_record_chars} chars ≈ {est_tokens_max:.0f} tokens"
+        )
+
+    print("\n--- visual modes ---")
+    for mode, n in mode_counts.most_common():
+        print(f"  {mode:12s} {n}")
+    print("  chart types:  " + ", ".join(f"{k}={v}" for k, v in chart_counts.most_common()))
+    print("  diagram types: " + ", ".join(f"{k}={v}" for k, v in diagram_counts.most_common()))
+    print("  infographic layouts: " + ", ".join(f"{k}={v}" for k, v in layout_counts.most_common()))
+
+    print("\n--- agentic ---")
+    print("  mission fences (emitted by assistant turns): " + str(mission_fence_count))
+    print("  distinct tools used: " + str(len(tool_usage)))
+    print("  top tools: " + ", ".join(f"{k}={v}" for k, v in tool_usage.most_common(10)))
+
+    print("\n--- RAG ---")
+    print(f"  grounded (cited [Sn]): {grounded_count}   strict refusals: {refusal_count}")
+
+    print("\n--- language & shape ---")
+    print(f"  records containing Urdu script: {urdu_count}")
+    print(f"  multi-turn records: {multiturn}")
+    print(f"  assistant reply chars: avg {sum(assistant_chars) // max(1, len(assistant_chars))}, max {max(assistant_chars)}")
+    est_tokens = max_record_chars / 4
+    print(f"  longest record ≈ {max_record_chars} chars ≈ {est_tokens:.0f} tokens (max_length=2048 {'OK' if est_tokens < 1950 else 'TOO LONG — trim'})")
+
+    print("\n--- validation ---")
+    if all_errors:
+        print(f"FAILED — {len(all_errors)} error(s):")
+        for e in all_errors[:40]:
+            print("  ✗", e)
+        if len(all_errors) > 40:
+            print(f"  … and {len(all_errors) - 40} more")
+        return 1
+    print("  every line parsed as JSON: OK")
+    print("  every shadowvisual payload passes the visualContract validators: OK")
+    print("  every mission payload passes the ProofLoop enum validators: OK")
+    print("  RAG grounding rule (cite [Sn] or refuse): OK")
+    print("  no raw <svg>/<canvas>, no placeholder markers: OK")
+    print(f"\nPASS — {OUT_PATH} is ready for training ({TOTAL} examples)")
+    return 0
+
+
+
 
 
 if __name__ == "__main__":
