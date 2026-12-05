@@ -48,6 +48,10 @@ export interface CloudChatOptions {
   generationIdleTimeoutMs?: number;
   /** Local-path only: hard cap on total on-device generation time; past it the partial reply is returned (default 120s). */
   generationHardTimeoutMs?: number;
+  /** Landing-page open demo (no account): route through the same-origin
+   *  /api/demo-chat gateway instead of BYOK/shared tiers. Checked BEFORE the
+   *  prefer-local hybrid routing so a guest never dead-ends on setup cards. */
+  demo?: boolean;
 }
 
 export interface CloudChatResult {
@@ -307,6 +311,14 @@ export async function streamCloudChat(
   messages: CloudChatMessage[],
   opts: CloudChatOptions = {},
 ): Promise<CloudChatResult> {
+  // ── Landing-page demo gateway (no signup) ──
+  // The open demo has no Firebase session, no key vault and no on-device
+  // engine: route straight to the same-origin demo endpoint BEFORE any
+  // local/BYOK/shared logic, so a guest's first message always gets an answer.
+  if (opts.demo) {
+    return streamDemoChat(messages, opts);
+  }
+
   // ── Hybrid: on-device first when provisioned ──
   // Dynamic import on purpose: LocalInferenceEngine pulls in @mlc-ai/web-llm
   // (~large); statically importing it here would bloat every chunk that
@@ -477,6 +489,231 @@ export async function streamCloudChat(
     return streamFreeChat(messages, opts);
   }
   return streamBuiltInChat(messages, opts);
+}
+
+/**
+ * Landing-page demo gateway client (no account, same-origin /api/demo-chat).
+ *
+ * Mirrors streamBuiltInChat's SSE handling but needs no auth token and no
+ * Firebase config. The server (server/demoChat.mjs) enforces per-visitor
+ * rate limits and streams OpenAI-compatible chunks; errors nudge the visitor
+ * toward the free account instead of dead-ending on a setup card.
+ */
+async function streamDemoChat(
+  messages: CloudChatMessage[],
+  opts: CloudChatOptions = {},
+): Promise<CloudChatResult> {
+  if (isOffline()) {
+    return {
+      content: "",
+      error:
+        "You're offline — the open demo needs a connection. The on-device model works offline: Settings → Offline AI.",
+      source: "demo",
+    };
+  }
+
+  // Text-only gateway: flatten multimodal parts (the app's vision parts only
+  // appear on image turns, which the chat page gates out of demo mode first).
+  const payloadMessages = messages.slice(-24).map((m) => ({
+    role: m.role,
+    content: textOf(m.content),
+  }));
+
+  const stallMs = opts.timeoutMs ?? 60_000;
+  const stallController = new AbortController();
+  const onOuterAbort = () => stallController.abort();
+  if (opts.signal) {
+    if (opts.signal.aborted) stallController.abort();
+    else opts.signal.addEventListener("abort", onOuterAbort, { once: true });
+  }
+  let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
+  let timedOut = false;
+  const armWatchdog = () => {
+    if (watchdogTimer !== null) clearTimeout(watchdogTimer);
+    watchdogTimer = setTimeout(() => {
+      timedOut = true;
+      stallController.abort();
+    }, stallMs);
+  };
+  const disarmWatchdog = () => {
+    if (watchdogTimer !== null) {
+      clearTimeout(watchdogTimer);
+      watchdogTimer = null;
+    }
+  };
+
+  let resp: Response | null = null;
+  armWatchdog();
+  try {
+    resp = await fetch("/api/demo-chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: payloadMessages,
+        ...(typeof opts.temperature === "number" ? { temperature: opts.temperature } : {}),
+        ...(typeof opts.maxTokens === "number" ? { maxTokens: opts.maxTokens } : {}),
+        stream: true,
+      }),
+      signal: stallController.signal,
+    });
+  } catch (err) {
+    disarmWatchdog();
+    if (opts.signal) opts.signal.removeEventListener("abort", onOuterAbort);
+    if ((err as Error)?.name === "AbortError") {
+      if (opts.signal?.aborted) throw err;
+      return {
+        content: "",
+        error: `The demo gateway did not respond within ${Math.round(stallMs / 1000)}s. Please try again.`,
+        source: "demo",
+      };
+    }
+    return {
+      content: "",
+      error: "Could not reach the demo gateway — check your connection and try again.",
+      source: "demo",
+    };
+  }
+
+  if (!resp.ok) {
+    disarmWatchdog();
+    if (opts.signal) opts.signal.removeEventListener("abort", onOuterAbort);
+    let message = `Demo request failed (${resp.status})`;
+    try {
+      const body = await resp.json();
+      message = body?.error || message;
+    } catch {
+      /* keep default */
+    }
+    if (resp.status === 429 && message.startsWith("Demo request failed")) {
+      // Explicit reassignment, never a silent `||` mask (chatReliability contract):
+      // a real server error surfaces verbatim; only a MISSING one gets the CTA copy.
+      message = "The open demo hit its per-visitor limit — create a free account to keep chatting.";
+    }
+    return { content: "", error: message, source: "demo" };
+  }
+  if (!resp.body) {
+    disarmWatchdog();
+    if (opts.signal) opts.signal.removeEventListener("abort", onOuterAbort);
+    return { content: "", error: "Empty response from the demo gateway.", source: "demo" };
+  }
+
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let content = "";
+  let streamError: string | null = null;
+  let sawDone = false;
+  let finishLength = false;
+  let demoUsage: ProviderUsage | null = null;
+  let modelSeen: string | undefined;
+
+  const handleDataLine = (payload: string): boolean => {
+    if (!payload) return true;
+    if (payload === "[DONE]") {
+      sawDone = true;
+      return true;
+    }
+    try {
+      const parsed = JSON.parse(payload);
+      if (parsed?.error) {
+        streamError =
+          typeof parsed.error === "string"
+            ? parsed.error
+            : parsed.error?.message || "The demo model reported an error mid-stream.";
+        return true;
+      }
+      if (!modelSeen && typeof parsed?.model === "string") modelSeen = parsed.model;
+      const choice = parsed?.choices?.[0];
+      const delta: string | undefined = choice?.delta?.content;
+      if (delta) {
+        content += delta;
+        opts.onDelta?.(content);
+      }
+      if (choice?.finish_reason === "length") finishLength = true;
+      const usageChunk = parseOpenAiUsageChunk(parsed);
+      if (usageChunk) demoUsage = mergeUsage(demoUsage, usageChunk);
+      return true;
+    } catch {
+      return false; // partial JSON — caller decides whether it's a truncation
+    }
+  };
+
+  const abortPromise = new Promise<never>((_, reject) => {
+    if (stallController.signal.aborted) {
+      reject(new DOMException("The demo stream stalled.", "AbortError"));
+      return;
+    }
+    stallController.signal.addEventListener(
+      "abort",
+      () => reject(new DOMException("The demo stream stalled.", "AbortError")),
+      { once: true },
+    );
+  });
+  let pendingRead: Promise<{ done: boolean; value?: Uint8Array }> | null = null;
+  const readChunk = () => {
+    pendingRead = reader.read() as Promise<{ done: boolean; value?: Uint8Array }>;
+    return Promise.race([pendingRead, abortPromise]);
+  };
+
+  armWatchdog();
+  try {
+    while (true) {
+      const { done, value } = await readChunk();
+      if (done) break;
+      armWatchdog();
+      buffer += decoder.decode(value!, { stream: true });
+      let idx: number;
+      while ((idx = buffer.indexOf("\n")) !== -1) {
+        const line = buffer.slice(0, idx).trim();
+        buffer = buffer.slice(idx + 1);
+        if (!line.startsWith("data:")) continue;
+        handleDataLine(line.slice(5).trim());
+      }
+    }
+    buffer += decoder.decode(); // flush the decoder
+    const tail = buffer.trim();
+    if (tail.startsWith("data:")) {
+      const parsedOk = handleDataLine(tail.slice(5).trim());
+      if (!parsedOk && !streamError) {
+        streamError = "The demo response was cut off. Please regenerate.";
+      }
+    }
+  } catch (err) {
+    if ((err as Error)?.name === "AbortError") {
+      if (opts.signal?.aborted) throw err; // caller-cancelled — propagate
+      timedOut = true;
+    } else {
+      throw err;
+    }
+  } finally {
+    disarmWatchdog();
+    if (opts.signal) opts.signal.removeEventListener("abort", onOuterAbort);
+    pendingRead?.then(() => {}, () => {});
+    void reader.cancel().catch(() => {});
+  }
+
+  if (!streamError) {
+    if (timedOut) {
+      streamError = "The demo model stopped responding — please regenerate.";
+    } else if (!sawDone) {
+      streamError = content
+        ? "The demo reply was cut off mid-stream and may be incomplete."
+        : "The demo gateway closed the connection before sending a reply.";
+    } else if (finishLength) {
+      streamError = "The demo reply hit the model's maximum output length and was trimmed. Ask to continue for the rest.";
+    }
+  }
+
+  if (streamError) {
+    return { content, error: streamError, source: "demo", modelUsed: modelSeen, usage: demoUsage ?? undefined };
+  }
+  return {
+    content,
+    source: "demo",
+    modelUsed: modelSeen,
+    provider: "shadowtalk-demo",
+    usage: demoUsage ?? undefined,
+  };
 }
 
 async function streamBuiltInChat(

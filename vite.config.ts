@@ -4,6 +4,7 @@ import path from "path";
 import fs from "node:fs";
 
 import { VitePWA } from 'vite-plugin-pwa';
+import { shadowTalkDemoChatPlugin } from './server/demoChat.mjs';
 
 /**
  * DEV ONLY — serve the pinned onnxruntime-web loader files raw.
@@ -76,6 +77,10 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       rawOrtOnnxDevServer,
+      // Landing-page "Try Demo — No Signup" gateway: same-origin POST
+      // /api/demo-chat streams the platform-funded GLM model to guests. Dev
+      // and preview servers both mount it (see server/demoChat.mjs).
+      shadowTalkDemoChatPlugin as any,
       react(),
       VitePWA({
         registerType: 'autoUpdate',

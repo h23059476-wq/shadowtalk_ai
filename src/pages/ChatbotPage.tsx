@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, lazy, Suspense, useCallback, useMemo } from "react";
-import { Loader2, Phone, TriangleAlert } from "lucide-react";
+import { Loader2, Phone, TriangleAlert, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 // Removed broken imports
@@ -212,6 +212,10 @@ function parseSseContentLines(
 const ChatbotPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  // Landing-page open demo (/chatbot?demo=true): visitors chat WITHOUT an
+  // account. Replies stream from the same-origin demo gateway
+  // (/api/demo-chat → platform-funded GLM) via cloudChat's demo routing.
+  const isDemoMode = searchParams.get("demo") === "true";
   const { user, userPlan, signOut, checkSubscription, isAnonymous, loading: authLoading } = useAuth();
   const { toast } = useToast();
   
@@ -1440,7 +1444,7 @@ Structure and Content Guidelines:
 
       const hasMultimodalImage = chatMessages.some((m) => Array.isArray(m.content));
 
-      if (!isCloudChatConfigured()) {
+      if (!isCloudChatConfigured() && !isDemoMode) {
         throw new Error(
           `Chat is not configured for this build. ${DESKTOP_ENV_SETUP_HINT}`,
         );
@@ -1792,6 +1796,9 @@ Structure and Content Guidelines:
       const { content: streamedContent, error: cloudError, source: resultSource, modelUsed: resultModel, provider: resultProvider, citations: resultCitations, usage: resultUsage, needsSetup: resultNeedsSetup } = await streamCloudChat(cloudMessages, {
         signal: controller.signal,
         temperature: 0.7,
+        // Landing-page open demo: route to the same-origin gateway so a guest
+        // gets a real streamed answer instead of a sign-in wall.
+        demo: isDemoMode,
         // Intelligent-workspace Batch 1: clamp the requested completion cap to
         // the selected provider's documented output limit instead of a fixed
         // 8192 that exceeded some providers' entire context windows.
@@ -1921,7 +1928,7 @@ Structure and Content Guidelines:
       }
       return assistantContent || undefined;
     },
-    [chatMode, personality, user, getChatDefaults, getMemoryContext, isGuestConversationId],
+    [chatMode, personality, user, getChatDefaults, getMemoryContext, isGuestConversationId, isDemoMode],
   );
 
   // === Session monetization + cost tracking (roadmap batch integration) ===
@@ -2088,7 +2095,7 @@ Structure and Content Guidelines:
       toast({ title: "Restoring your session", description: "Wait a moment, then send your message again." });
       return;
     }
-    if (!user) {
+    if (!user && !isDemoMode) {
       toast({
         title: "Sign in to use ShadowTalk AI",
         description: "Your AI access choice and daily usage are tied to your account.",
@@ -2097,31 +2104,35 @@ Structure and Content Guidelines:
       navigate(`/auth?q=${encodeURIComponent(msgContent)}`);
       return;
     }
+    // Demo guests skip the sign-in gate above and the account-bound access
+    // mode below: the demo gateway serves them directly, no quota bookkeeping.
 
-    try {
-      let accessMode = await loadAiAccessMode(user.id);
-      // First-run mode selection: users who already have a BYOK key are 'byok';
-      // keyless users start on the shared tier (server-enforced 100/day quota)
-      // so chat and image generation work before they ever add a key. Writing
-      // 'byok' for keyless users locked the shared chat/image Functions behind
-      // a mode no UI could ever set.
-      if (!accessMode) {
-        const hasKey = !!getByokConfig()?.apiKey;
-        const defaultMode = hasKey ? "byok" : "shared";
-        try {
-          await saveAiAccessMode(user.id, defaultMode);
-          accessMode = defaultMode;
-        } catch {
-          // saveAiAccessMode is resilient (localStorage-first)
+    if (user) {
+      try {
+        let accessMode = await loadAiAccessMode(user.id);
+        // First-run mode selection: users who already have a BYOK key are 'byok';
+        // keyless users start on the shared tier (server-enforced 100/day quota)
+        // so chat and image generation work before they ever add a key. Writing
+        // 'byok' for keyless users locked the shared chat/image Functions behind
+        // a mode no UI could ever set.
+        if (!accessMode) {
+          const hasKey = !!getByokConfig()?.apiKey;
+          const defaultMode = hasKey ? "byok" : "shared";
+          try {
+            await saveAiAccessMode(user.id, defaultMode);
+            accessMode = defaultMode;
+          } catch {
+            // saveAiAccessMode is resilient (localStorage-first)
+          }
         }
+      } catch (error) {
+        toast({
+          title: "Could not load AI setup",
+          description: error instanceof Error ? error.message : "Check your connection and try again.",
+          variant: "destructive",
+        });
+        return;
       }
-    } catch (error) {
-      toast({
-        title: "Could not load AI setup",
-        description: error instanceof Error ? error.message : "Check your connection and try again.",
-        variant: "destructive",
-      });
-      return;
     }
 
 
@@ -2148,6 +2159,30 @@ Structure and Content Guidelines:
 
     // Yield briefly to allow the browser to paint the optimistic updates
     await new Promise(resolve => requestAnimationFrame(resolve));
+
+    // Demo (no-account) mode is text-only: the shared demo gateway serves
+    // plain chat. Rather than failing later in the vision/image paths, tell
+    // the visitor immediately what an account unlocks — and keep them in the
+    // thread instead of dead-ending.
+    if (isDemoMode && !user && userMessage.attachment) {
+      setMessages((prev) => [...prev, {
+        id: (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `ai-${Date.now()}`),
+        type: "ai" as const,
+        timestamp: new Date(),
+        content: [
+          "**File and image analysis aren't part of the open demo.**",
+          "",
+          "Create a free account (or connect your own API key) to unlock:",
+          "- Document & PDF analysis, image understanding, image generation",
+          "- Chat history saved across devices",
+          "- Model choice — Claude, GPT-4o, Gemini, or fully on-device AI",
+          "",
+          "Plain-text chat works right here though — ask me anything.",
+        ].join("\n"),
+      }]);
+      setIsLoading(false);
+      return;
+    }
 
     // === Tool interception ===
     // Check if the message triggers a tool (image generation, web search, etc.)
@@ -3008,6 +3043,25 @@ Structure and Content Guidelines:
           )}
 
 
+          {/* Open-demo strip: keeps the landing-page visitor oriented and
+              converts instead of bouncing — one tap to a saved-history account. */}
+          {isDemoMode && !user && (
+            <motion.div
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mx-4 md:mx-6 mb-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1.5 text-[11px] font-medium text-foreground/90"
+            >
+              <Sparkles className="h-3 w-3 shrink-0 text-cyan-400" />
+              <span>Demo mode — replies stream from ShadowTalk's shared demo model. History isn't saved.</span>
+              <button
+                type="button"
+                onClick={() => navigate("/auth")}
+                className="font-semibold text-cyan-600 underline underline-offset-2 hover:text-cyan-500 dark:text-cyan-400 dark:hover:text-cyan-300"
+              >
+                Create a free account to keep this chat
+              </button>
+            </motion.div>
+          )}
           {chatPrivate.active && (
             <motion.div
               initial={{ opacity: 0, y: -4 }}
@@ -3049,7 +3103,7 @@ Structure and Content Guidelines:
                     apiConnectedLabel={null}
                     composerDockStyle={heroDockStyle}
                     onOpenAppIde={() => navigate("/ide")}
-                    isDemo={searchParams.get("demo") === "true"}
+                    isDemo={isDemoMode}
                     onExecuteDemo={(promptStr: string) => {
                       setMessage(promptStr);
                       setTimeout(() => handleSendMessage(promptStr), 100);
