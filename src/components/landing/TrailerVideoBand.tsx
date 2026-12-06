@@ -8,10 +8,10 @@ import { FOUNDER_SOCIAL_PROFILES } from "@/lib/founderIdentity";
  * Trailer band — the 30-second airplane-mode demo, self-hosted on the home
  * page and mirrored as the ShadowTalk YouTube channel trailer.
  *
- * On purpose this is NOT autoplay/muted/looped like the hero brand film:
- * it is a narrated 30s demo, so it waits for an explicit play (controls +
- * hook-frame poster) and loads nothing until the user asks for it
- * (`preload="none"` keeps it out of every initial page weight budget).
+ * It still waits for an explicit play (controls + hook-frame poster) and
+ * loads nothing until the user asks for it (`preload="none"` keeps it out
+ * of every initial page weight budget), but it now LOOPS: a 30s film that
+ * restarts on its own invites a second watch instead of ending on silence.
  * The trailer mp4 is excluded from the PWA precache in vite.config.ts —
  * marketing media streams on demand, it is not app shell.
  */
@@ -50,6 +50,7 @@ const TrailerVideoBand = () => {
               className="w-full h-auto rounded-xl"
               poster="/shadowtalk-trailer-poster.webp"
               controls
+              loop
               playsInline
               preload="none"
               width={1920}
