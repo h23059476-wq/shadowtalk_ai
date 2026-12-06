@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { User, Copy, RefreshCw, Volume2, VolumeX, Lock, Edit2, ExternalLink, Compass, Sparkles, Share2, MoreHorizontal, FileText, Paperclip, ShieldCheck } from 'lucide-react';
 import {
   DropdownMenu,
@@ -201,6 +201,46 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
     });
   };
 
+  // Inline message editing — "Edit" swaps the user bubble for a textarea;
+  // Save routes through onEdit (state update + persistence in ChatbotPage).
+  const [isEditing, setIsEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const editTextRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const originalContent =
+    typeof message.content === 'string' ? message.content : String(message.content || '');
+
+  const startEdit = () => {
+    setDraft(originalContent);
+    setIsEditing(true);
+  };
+
+  // Focus + caret at the end when the editor opens.
+  useEffect(() => {
+    if (!isEditing) return;
+    const el = editTextRef.current;
+    if (el) {
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    }
+  }, [isEditing]);
+
+  const cancelEdit = () => {
+    setIsEditing(false);
+    setDraft('');
+  };
+
+  const saveEdit = () => {
+    const trimmed = draft.trim();
+    if (!trimmed || trimmed === originalContent.trim()) {
+      cancelEdit();
+      return;
+    }
+    onEdit(index, trimmed);
+    setIsEditing(false);
+    setDraft('');
+  };
+
   return (
     <motion.div 
       initial={{ opacity: 0, y: 20, scale: 0.95 }}
@@ -289,15 +329,56 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
         {/* Message bubble */}
         <div className={`w-full transition-all duration-300 ${
           isUser 
-            ? isClean
+            ? isEditing
+              ? 'bg-card/70 backdrop-blur-md border border-border/50 rounded-[22px] rounded-br-md px-3 py-2.5 shadow-sm w-[min(560px,100%)]'
+              : isClean
               ? 'bg-primary text-primary-foreground rounded-[22px] rounded-br-md px-4 py-2.5 max-w-max'
               : 'ios-glass-bubble-user bg-primary/80 text-primary-foreground rounded-[28px] rounded-tr-sm px-6 py-3.5 shadow-sm max-w-max'
             : isClean
               ? 'bg-transparent border-none shadow-none px-0 py-0.5 article-response'
               : 'ios-glass-bubble-ai bg-transparent border border-white/[0.06] shadow-none px-5 py-3 article-response'
         }`}>
-          {isUser ? (
-            <p className="text-[15.5px] leading-relaxed whitespace-pre-wrap break-words font-normal tracking-wide">{typeof message.content === 'string' ? message.content : String(message.content || '')}</p>
+          {isUser && isEditing ? (
+            <div
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.stopPropagation();
+                  cancelEdit();
+                } else if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  saveEdit();
+                }
+              }}
+            >
+              <textarea
+                ref={editTextRef}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                rows={Math.min(8, Math.max(2, draft.split('\n').length))}
+                aria-label="Edit your message"
+                className="w-full resize-none rounded-xl bg-background/40 border border-border/40 text-[15.5px] leading-relaxed tracking-wide text-foreground p-2.5 outline-none focus:ring-2 focus:ring-primary/40 custom-scrollbar"
+              />
+              <div className="flex items-center justify-end gap-2 mt-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={cancelEdit}
+                  className="h-8 px-3 text-xs rounded-full text-muted-foreground hover:text-foreground"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={saveEdit}
+                  disabled={!draft.trim() || draft.trim() === originalContent.trim()}
+                  className="h-8 px-3.5 text-xs rounded-full"
+                >
+                  Save
+                </Button>
+              </div>
+            </div>
+          ) : isUser ? (
+            <p className="text-[15.5px] leading-relaxed whitespace-pre-wrap break-words font-normal tracking-wide">{originalContent}</p>
           ) : (
             <div className="prose prose-sm md:prose-base dark:prose-invert max-w-none prose-p:my-5 prose-headings:mt-10 prose-headings:mb-5 prose-headings:first:mt-0 prose-ul:my-6 prose-ol:my-6 prose-li:my-2 prose-hr:my-10 prose-hr:border-border/10 [&_.katex]:text-foreground [&_.katex-display]:my-10 [&_.katex-display]:overflow-x-auto overflow-hidden">
               <LazyMarkdown
@@ -558,14 +639,15 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
           </p>
         )}
 
-        {/* Actions — always visible on touch (no hover), hover-revealed on desktop */}
-        {!isWelcome && (
+        {/* Actions — always visible on touch (no hover), hover-revealed on desktop.
+            Hidden while the inline editor is open. */}
+        {!isWelcome && !isEditing && (
           <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-all duration-300 sm:translate-y-1 sm:group-hover:translate-y-0 sm:focus-within:translate-y-0 mt-2">
             {isUser ? (
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => onEdit(index, message.content)}
+                onClick={startEdit}
                 disabled={isLoading}
                 className="h-9 px-3 text-[11px] text-muted-foreground/60 hover:text-foreground rounded-full hover:bg-muted/40"
               >
