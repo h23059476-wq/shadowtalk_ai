@@ -80,17 +80,13 @@ const LandingNavigation = ({ children }: LandingNavigationProps) => {
           initial={{ y: -50, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ type: 'spring', stiffness: 120, damping: 22 }}
-          className={`pointer-events-auto flex items-center justify-between transition-all duration-300 ease-out 
-            w-full max-w-[1400px] ${
-              scrolled
-                ? 'shadow-[0_12px_36px_rgba(0,0,0,0.5)] bg-slate-900/90 border-white/15'
-                : 'shadow-[0_8px_30px_rgba(0,0,0,0.35)] bg-slate-900/75 border-white/10'
-            }
-            rounded-full backdrop-blur-2xl border px-3 sm:px-5 py-2 gap-3`}
+          className={`liquid-nav pointer-events-auto flex items-center justify-between
+            w-full max-w-[1400px] ${scrolled ? 'liquid-nav--scrolled' : ''}
+            px-3 sm:px-5 py-2 gap-3`}
         >
           {/* Logo Section */}
           <a href="/" className="flex items-center gap-2.5 sm:gap-3 shrink-0 whitespace-nowrap select-none group mr-2">
-            <div className="relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl bg-slate-950 border border-white/15 shadow-inner group-hover:scale-105 transition-transform shrink-0">
+            <div className="liquid-nav__logo relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl group-hover:scale-105 transition-transform shrink-0">
               <ChatbotLogo size={20} className="relative z-10" />
             </div>
             <span className="text-sm sm:text-base font-bold tracking-widest text-white uppercase shrink-0 whitespace-nowrap">
@@ -102,34 +98,34 @@ const LandingNavigation = ({ children }: LandingNavigationProps) => {
           <nav className="hidden lg:flex items-center justify-center gap-5 flex-1 mx-2" aria-label="Main navigation">
             <a
               href="#services"
-              className="text-xs font-semibold uppercase tracking-wider text-slate-300 hover:text-cyan-400 transition-colors shrink-0 whitespace-nowrap px-1.5 py-1"
+              className="liquid-nav__link liquid-nav__link--cyan text-xs font-semibold uppercase tracking-wider shrink-0 whitespace-nowrap px-1.5 py-1"
             >
               Services
             </a>
-            <div className="h-3 w-px bg-slate-700/60 shrink-0" />
+            <div className="liquid-nav__divider" />
             <a
               href="#founders"
-              className="text-xs font-semibold uppercase tracking-wider text-slate-300 hover:text-purple-400 transition-colors shrink-0 whitespace-nowrap px-1.5 py-1"
+              className="liquid-nav__link liquid-nav__link--purple text-xs font-semibold uppercase tracking-wider shrink-0 whitespace-nowrap px-1.5 py-1"
             >
               Founders
             </a>
-            <div className="h-3 w-px bg-slate-700/60 shrink-0" />
+            <div className="liquid-nav__divider" />
             <a
               href="#pricing"
-              className="text-xs font-semibold uppercase tracking-wider text-slate-300 hover:text-emerald-400 transition-colors shrink-0 whitespace-nowrap px-1.5 py-1"
+              className="liquid-nav__link liquid-nav__link--emerald text-xs font-semibold uppercase tracking-wider shrink-0 whitespace-nowrap px-1.5 py-1"
             >
               Pricing
             </a>
             <a
               href="/benchmarks"
-              className="hidden md:inline-flex items-center text-xs sm:text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2 sm:px-3 py-1.5 rounded-md hover:bg-muted/40"
+              className="liquid-nav__link liquid-nav__link--slate hidden md:inline-flex items-center text-xs sm:text-sm font-medium shrink-0 whitespace-nowrap"
             >
               Benchmarks
             </a>
-            <div className="h-3 w-px bg-slate-700/60 shrink-0" />
+            <div className="liquid-nav__divider" />
             <a
               href="#contact"
-              className="text-xs font-semibold uppercase tracking-wider text-slate-300 hover:text-pink-400 transition-colors shrink-0 whitespace-nowrap px-1.5 py-1"
+              className="liquid-nav__link liquid-nav__link--pink text-xs font-semibold uppercase tracking-wider shrink-0 whitespace-nowrap px-1.5 py-1"
             >
               Contact
             </a>
@@ -140,7 +136,7 @@ const LandingNavigation = ({ children }: LandingNavigationProps) => {
             {/* Sign Up Button */}
             <Link
               to="/auth"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-cyan-400/40 bg-cyan-400/10 backdrop-blur-md px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-cyan-300 transition-all hover:bg-cyan-400/20 hover:border-cyan-400/60 hover:text-cyan-200 whitespace-nowrap shrink-0"
+              className="liquid-nav__signup hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <span className="whitespace-nowrap">Sign Up</span>
             </Link>
@@ -151,7 +147,7 @@ const LandingNavigation = ({ children }: LandingNavigationProps) => {
               className="group relative inline-flex items-center gap-1.5 overflow-hidden rounded-full p-[1px] shrink-0 whitespace-nowrap"
             >
               <span className="absolute inset-0 bg-gradient-to-r from-cyan-400 via-purple-500 to-blue-500 opacity-80 group-hover:opacity-100 transition-opacity" />
-              <span className="nav-cta-3d relative flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-500/90 to-purple-500/90 backdrop-blur-md px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-white transition-all hover:from-cyan-400 hover:to-purple-400 whitespace-nowrap shrink-0 shadow-md">
+              <span className="liquid-nav__cta relative flex items-center gap-1.5 rounded-full px-3.5 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-white whitespace-nowrap shrink-0">
                 <span className="whitespace-nowrap">Open App</span>
                 <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1 shrink-0" />
               </span>
@@ -161,7 +157,7 @@ const LandingNavigation = ({ children }: LandingNavigationProps) => {
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="relative h-9 w-9 sm:h-10 sm:w-10 rounded-full flex items-center justify-center bg-slate-800/80 hover:bg-slate-700/90 border border-white/15 hover:border-cyan-400/40 text-slate-200 hover:text-white transition-all duration-300 shadow-md group cursor-pointer shrink-0"
+              className="liquid-nav__menu relative h-9 w-9 sm:h-10 sm:w-10 rounded-full flex items-center justify-center text-slate-200 hover:text-white group cursor-pointer shrink-0"
               aria-label="Open navigation menu (Services, Founders, Contact, Pricing)"
               title="Open Navigation Menu"
             >
