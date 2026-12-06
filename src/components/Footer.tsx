@@ -146,53 +146,6 @@ const Footer = () => {
                 </LandingAnimate>
               ))}
             </LandingStagger>
-
-            {/* Directory badges — backlink verification embeds (dark theme, verbatim embeds) */}
-            <div className="mt-5">
-              <p className="text-xs font-semibold text-foreground/80 mb-2">Featured On</p>
-              <div className="flex flex-col items-start gap-3">
-                <a
-                  href="https://launch01.com/projects/shadowtalk-ai?utm_source=badge"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Featured on Launch01"
-                  className="inline-block opacity-90 hover:opacity-100 transition-opacity"
-                >
-                  <img
-                    src="https://r2.direasy-multi-tenant.focusapps.app/uploads/616d0b1a-3979-4b8c-94d1-b4f1fedd3ead/1782997259567/w4wbn1tx1uj/featured-on-dark.svg"
-                    alt="Featured on Launch01"
-                    style={{ height: 44, width: "auto" }}
-                    loading="lazy"
-                  />
-                </a>
-                <a
-                  href="https://findtop.tools/projects/shadowtalk-ai?utm_source=badge"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Featured on Find Top Tools"
-                  className="inline-block opacity-90 hover:opacity-100 transition-opacity"
-                >
-                  <img
-                    src="https://findtop.tools/findtoptools/images/badges/featured-on-dark.svg"
-                    alt="Featured on Find Top Tools"
-                    style={{ height: 44, width: "auto" }}
-                  />
-                </a>
-                <a
-                  href="https://supalaun.ch/projects/shadowtalk-ai?utm_source=badge"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Featured on Supa Launch"
-                  className="inline-block opacity-90 hover:opacity-100 transition-opacity"
-                >
-                  <img
-                    src="https://supalaun.ch/supalaunch/images/badges/featured-on-dark.svg"
-                    alt="Featured on Supa Launch"
-                    style={{ height: 44, width: "auto" }}
-                  />
-                </a>
-              </div>
-            </div>
           </LandingAnimate>
 
           {footerSections.map((section, i) => (
