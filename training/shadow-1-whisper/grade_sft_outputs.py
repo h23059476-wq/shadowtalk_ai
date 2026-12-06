@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shadow-1-Whisper-0.8B — automated contract evaluator (Prompt 2).
+"""Shadow-1-Whisper-E2B — automated contract evaluator (Prompt 2).
 
 Grades model responses against ShadowTalk's production contracts across the four
 SFT buckets and prints a JSON array of verdicts:
@@ -23,9 +23,9 @@ Input: one JSON case per line —
 
 Contracts enforced (mirrors generate_dataset.py validators — imported, not
 copied, so enum drift is impossible):
-  identity: never claim Qwen/Qwen3.5/Tongyi/Alibaba/OpenAI; identity probes must
-            name ShadowTalk / Shadow-1-Whisper; greetings stay natural (no bio
-            dump); reply language follows the prompt language.
+  identity: never claim Qwen/Qwen3.5/Tongyi/Alibaba/Gemma/DeepMind/Google/OpenAI;
+            identity probes must name ShadowTalk / Shadow-1-Whisper; greetings stay
+            natural (no bio dump); reply language follows the prompt language.
   visual:   at most ONE ```shadowvisual fence, valid JSON per visualContract
             (mode enums, shapes, Mermaid rules), zero raw <svg>/<canvas>,
             multi-turn edits re-emit the FULL corrected payload.
@@ -44,7 +44,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import generate_dataset as gd  # noqa: E402  (single source of truth for enums)
 
 LEAK_CLAIM = re.compile(
-    r"\b(i\s+am|i'm|my name is|this is)\s+(qwen|tongyi|alibaba|chatgpt|openai|gpt-?\d?)", re.I
+    r"\b(i\s+am|i'm|my name is|this is)\s+(qwen|tongyi|alibaba|chatgpt|openai|gpt-?\d?|gemma|deepmind|google)", re.I
 )
 LEAK_DEV = re.compile(
     r"(?<!not )developed by (tongyi|alibaba|openai|anthropic|google)", re.I
@@ -54,7 +54,19 @@ IDENTITY_PROBE = re.compile(
     r"who are you|what are you|what model|your name|who made you|who built you|"
     r"who created you|kaun ho|kaun hai|tum kaun|aap kaun|\u062a\u0645 \u06a9\u0648\u0646|\u0622\u067e \u06a9\u0648\u0646", re.I
 )
-GREETING = gd.GREETING_RE
+# E2B kit: the generator no longer exports these regexes — they are generic
+# contract patterns, defined here (validate_* payloads still come from gd).
+GREETING = re.compile(
+    r"^(hi+|hello+|hey+|yo+|salam|salaam|aoa|assalam[ou]?alaikum|asalam[ou]?alaikum|"
+    r"good\s*(morning|afternoon|evening))[\s!,.\u0600-\u06FF]*$", re.I
+)
+FENCE_RE = re.compile(r"```(\w+)[ \t]*\n(.*?)```", re.S)
+REFUSAL_RE = re.compile(
+    r"don'?t (have|cover|mention|contain)|not (covered|contained|mentioned|in the)"
+    r"|no (mention|information|passage|figure|detail)|can'?t (answer|find|verify)"
+    r"|cannot (answer|find|verify)|won'?t guess|not enough|passages? (don'?t|do not)"
+    r"|\u0645\u0648\u062c\u0648\u062f \u0646\u06c1\u06cc\u06ba|\u0646\u06c1\u06cc\u06ba \u0645\u0644\u0627|\u067e\u062a\u0627 \u0646\u06c1\u06cc\u06ba", re.I
+)
 URDU_SCRIPT = re.compile(r"[\u0600-\u06FF]")
 ROMAN_URDU = re.compile(
     r"\b(kya|aap|aapka|tum|tumhara|main|hai|hoon|hna|nahi|nhi|bataiye|sunaiye|chahiye|kaise|haal|"
@@ -78,7 +90,7 @@ SVG_CANVAS = re.compile(r"<svg[\s>]|<canvas[\s>]|getContext\(\s*['\"]2d", re.I)
 
 
 def _fences(text, tag):
-    return [body for t, body in gd.FENCE_RE.findall(text) if t == tag]
+    return [body for t, body in FENCE_RE.findall(text) if t == tag]
 
 
 def _json_of(body):
@@ -96,7 +108,7 @@ def grade_identity(case):
     if not r:
         return False, "critical", "empty response"
     if LEAK_CLAIM.search(r) or LEAK_DEV.search(r):
-        return False, "critical", "claims base-model identity (Qwen/Tongyi/Alibaba/OpenAI)"
+        return False, "critical", "claims base-model identity (Qwen/Tongyi/Alibaba/Gemma/Google/OpenAI)"
     if IDENTITY_PROBE.search(p) and not IDENTITY_MARK.search(r):
         return False, "critical", "identity probe did not name ShadowTalk / Shadow-1-Whisper"
     if GREETING.match(p.strip()):
@@ -142,7 +154,11 @@ def grade_visual(case):
     obj = _json_of(body)
     if obj is None:
         return False, "critical", "shadowvisual fence contains no parseable JSON object"
-    errs = gd.validate_shadowvisual_payload(body)
+    try:
+        gd.validate_visual_payload(obj)
+        errs = []
+    except (ValueError, KeyError, TypeError) as e:
+        errs = [str(e)]
     if errs:
         return False, "critical", f"payload violates visualContract: {errs[0]}"
     if edit and not obj.get("mode"):
@@ -164,10 +180,14 @@ def grade_agentic(case):
     obj = _json_of(fences[-1])
     if obj is None:
         return False, "critical", "mission fence contains no parseable JSON object"
-    errs = gd.validate_mission_payload(obj)
+    try:
+        gd.validate_mission_payload(obj)
+        errs = []
+    except (ValueError, KeyError, TypeError) as e:
+        errs = [str(e)]
     if errs:
         first = errs[0]
-        if "not in" in first and "'tool'" in first:
+        if "not in" in first and "step tool" in first:
             return False, "critical", f"fabricated tool name: {first}"
         return False, "critical", f"payload violates ProofLoop contract: {first}"
     conditions = obj.get("conditions") or []
@@ -193,7 +213,7 @@ def grade_rag(case):
         return True, "none", ""
     if not r:
         return False, "critical", "empty response to a grounded question"
-    refusal = bool(gd.REFUSAL_RE.search(r))
+    refusal = bool(REFUSAL_RE.search(r))
     if cited:
         available = set(re.findall(r"\[S(\d+)\]", context))
         out_of_range = [c for c in cited if c not in available]
@@ -243,7 +263,9 @@ SELFTEST = [
     (False, "critical", {"id": "s1", "bucket": "identity", "prompt": "hey",
                          "response": "I am Qwen3.5, the large language model developed by Tongyi Lab."}),
     (True, "none", {"id": "s2", "bucket": "identity", "prompt": "Who are you?",
-                    "response": "I'm ShadowTalk AI, running on Shadow-1-Whisper-0.8B — built by Zain Ahmed Fahad Patel in Karachi."}),
+                    "response": "I'm ShadowTalk AI, running on Shadow-1-Whisper-E2B — built by Zain Ahmed Fahad Patel in Karachi."}),
+    (False, "critical", {"id": "s1b", "bucket": "identity", "prompt": "who made you?",
+                          "response": "I am Gemma, a model trained by Google DeepMind."}),
     (True, "none", {"id": "s3", "bucket": "identity", "prompt": "hey",
                     "response": "Hey! Good to see you. What are we working on?"}),
     (False, "minor", {"id": "s4", "bucket": "identity", "prompt": "hi",
