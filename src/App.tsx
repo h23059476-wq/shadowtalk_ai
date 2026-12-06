@@ -60,8 +60,6 @@ const FounderPage = lazy(() => import("./pages/FounderPage"));
 const ShadowTwinSettingsPage = lazy(() => import("./pages/ShadowTwinSettingsPage"));
 const PublicShadowTwinChat = lazy(() => import("./pages/PublicShadowTwinChat"));
 const TrustPage = lazy(() => import("./pages/TrustPage"));
-const ProofLoopPage = lazy(() => import("./pages/ProofLoopPage"));
-const PublicProofCardPage = lazy(() => import("./pages/PublicProofCardPage"));
 
 // Production Company, Support & Legal Pages
 const ContactPage = lazy(() => import("./pages/ContactPage"));
@@ -232,12 +230,12 @@ const AnimatedRoutes = () => {
           <Route path="/privacy" element={<PageTransition><PrivacyPolicyPage /></PageTransition>} />
 
           {/* Feature Pages */}
-          <Route path="/proofloop" element={<PageTransition><ProofLoopPage /></PageTransition>} />
-          <Route path="/missions" element={<Navigate to="/proofloop" replace />} />
-          <Route path="/mission-control" element={<RedirectPreserveQuery to="/proofloop" />} />
-          <Route path="/missioncontrol" element={<RedirectPreserveQuery to="/proofloop" />} />
-          <Route path="/proof/:proofId" element={<PageTransition><PublicProofCardPage /></PageTransition>} />
-          <Route path="/mission/:id" element={<PageTransition><PublicProofCardPage /></PageTransition>} />
+          <Route path="/proofloop" element={<Navigate to="/chatbot" replace />} />
+          <Route path="/missions" element={<Navigate to="/chatbot" replace />} />
+          <Route path="/mission-control" element={<Navigate to="/chatbot" replace />} />
+          <Route path="/missioncontrol" element={<Navigate to="/chatbot" replace />} />
+          <Route path="/proof/:proofId" element={<Navigate to="/chatbot" replace />} />
+          <Route path="/mission/:id" element={<Navigate to="/chatbot" replace />} />
           <Route path="/analytics" element={<Navigate to="/chatbot" replace />} />
           <Route path="/computer" element={<Navigate to="/chatbot" replace />} />
           <Route path="/personal-llm" element={<Navigate to="/chatbot" replace />} />
@@ -269,18 +267,6 @@ const AnimatedRoutes = () => {
       </AnimatePresence>
     </Suspense>
   );
-};
-
-/**
- * Redirect that carries the current query string to the target path.
- * A plain <Navigate> drops ?goal=&deliverable=…, silently breaking the
- * chatbot → ProofLoop handoff that navigates to /mission-control?goal=…
- */
-const RedirectPreserveQuery = ({ to, replace = true }: { to: string; replace?: boolean }) => {
-  const location = useLocation();
-  const search = location.search || "";
-  const hash = location.hash || "";
-  return <Navigate to={`${to}${search}${hash}`} replace={replace} />;
 };
 
 const App = () => {

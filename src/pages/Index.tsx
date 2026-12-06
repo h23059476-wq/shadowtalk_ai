@@ -59,8 +59,6 @@ const Index = () => {
         "Agentic AI workspace",
         "Encrypted multi-model chat",
         "Deep Research with citations",
-        "ProofLoop verified missions",
-        "ShadowTalk Live voice",
         "BYOK privacy",
       ],
     }),
@@ -69,7 +67,6 @@ const Index = () => {
         PAGE_SEO.chatbot,
         PAGE_SEO.pricing,
         PAGE_SEO.docs,
-        PAGE_SEO.proofloop,
         PAGE_SEO.themes,
         PAGE_SEO.faq,
       ].map((meta) => ({

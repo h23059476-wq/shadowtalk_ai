@@ -593,7 +593,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
         heading: "What you never pay for",
         bullets: [
           "The workspace itself: multi-model chat, tools, streaming and mission control",
-          "ProofLoop missions, deep research with citations and the agentic IDE",
+          "Deep research with citations and the agentic IDE",
           "Sync across devices, the offline queue, and encrypted Private Mode (AES-256-GCM when you switch it on)",
           "No feature locks: nothing on this list is gated behind a plan",
         ],
@@ -618,7 +618,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         question: "Is ShadowTalk AI really free, or free like a trial?",
         answer:
-          "Really free — there is no paid tier to upgrade to. The workspace, ProofLoop, deep research, voice, the IDE, sync and the on-device model are all free. The only possible cost is your own provider's API price if you bring a key and use it heavily, and that goes directly to the provider.",
+          "Really free — there is no paid tier to upgrade to. The workspace, deep research, voice dictation, the IDE, sync and the on-device model are all free. The only possible cost is your own provider's API price if you bring a key and use it heavily, and that goes directly to the provider.",
       },
       {
         question: "What's the catch with the free shared tier?",
@@ -1282,7 +1282,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
           "On-device models: free forever, no rate limits — 0.5B-3B class on your GPU via WebGPU",
           "Shared cloud chat: free within daily limits on the shared tier",
           "BYOK: 16+ providers at cost — you pay the provider's API price for what you actually use, and nothing when you don't",
-          "Deep research with citations, ProofLoop missions, voice and the IDE: built in, not gated behind a tier",
+          "Deep research with citations, voice dictation and the IDE: built in, not gated behind a tier",
           "The claim no subscription can make: ShadowTalk is the first AI chat in a browser that works offline and syncs when you're back",
         ],
       },

@@ -64,7 +64,7 @@ describe("site link audit", () => {
 
   // Note: The missioncontrol and AdNetwork tests were removed because those
   // pages/components were removed in the v3.0.0 architecture pivot.
-  // /missioncontrol now redirects to /proofloop (preserving query params).
+  // /missioncontrol now redirects to /chatbot.
 
   it("Voice home alias routes to marketing /home", () => {
     const voice = readSrc("components/VoiceCommandSystem.tsx");

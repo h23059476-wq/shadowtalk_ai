@@ -9,7 +9,6 @@ import {
   DOC_WORKSPACE_GUIDE,
   DOC_FEATURES,
   DOC_TOOLS,
-  DOC_MISSION_CONTROL,
   DOC_PRIVACY_SECTIONS,
   DOC_PRICING_TIERS,
   DOC_DESKTOP,
@@ -183,8 +182,6 @@ const DocsPage = () => {
 
   const glossary = useMemo(() => DOC_GLOSSARY.filter((g) => matches(g.term) || matches(g.definition)), [q]);
 
-  const missionSteps = useMemo(() => DOC_MISSION_CONTROL.filter((m) => matches(m.title) || matches(m.description)), [q]);
-
   const desktopSections = useMemo(() => DOC_DESKTOP.filter((d) => matches(d.title) || d.items.some(matches)), [q]);
 
   const routeGroups = useMemo(() => {
@@ -204,7 +201,6 @@ const DocsPage = () => {
         "getting-started": quickStartSteps.length > 0 || docRoutes.length > 0 || desktopSections.length > 0,
         workspace: workspaceGuide.length > 0,
         features: features.length > 0,
-        missions: missionSteps.length > 0,
         tools: tools.length > 0,
         privacy: privacySections.length > 0,
         pricing: pricingTiers.length > 0,
@@ -711,7 +707,7 @@ const DocsPage = () => {
             {/* Features */}
             <TabsContent value="features" className="space-y-8">
               <DocSection title="Core Features">
-                <p className="text-muted-foreground mb-6">Agentic workspace capabilities — chat, code, missions, security, and security.</p>
+                <p className="text-muted-foreground mb-6">Agentic workspace capabilities — chat, code, security and privacy.</p>
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                   {features.map((feature, i) => (
                     <motion.div key={i} custom={i} variants={fadeUp} initial="hidden" whileInView="visible" viewport={{ once: true }}

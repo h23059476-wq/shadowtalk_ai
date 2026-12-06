@@ -19,7 +19,7 @@ export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
 
 /** Google/Bing search snippet — keep ≤160 characters */
 export const SITE_SEARCH_DESCRIPTION =
-  "The agentic AI workspace that finishes the job: encrypted chat, deep research, ProofLoop missions, voice & IDE. Free with BYOK — no card.";
+  "The agentic AI workspace that finishes the job: encrypted chat, deep research, voice & IDE. Free with BYOK — no card.";
 
 /** Link previews (X, LinkedIn, Discord) */
 export const SITE_SOCIAL_DESCRIPTION =
@@ -75,13 +75,13 @@ export const PAGE_SEO: Record<string, PageMeta> = {
   home: {
     title: "Agentic AI Workspace — Encrypted Chat, Research & Voice",
     description:
-      "The first AI chat in a browser that works offline — and syncs when you're back. ShadowTalk AI unifies encrypted multi-model chat, deep research with citations, ProofLoop missions, voice and an IDE — all in one workspace. Free with BYOK.",
+      "The first AI chat in a browser that works offline — and syncs when you're back. ShadowTalk AI unifies encrypted multi-model chat, deep research with citations, voice and an IDE — all in one workspace. Free with BYOK.",
     canonical: `${SITE_URL}/home`,
   },
   chatbot: {
     title: "AI Chat Workspace — Multi-Model, Encrypted, Free",
     description:
-      "Chat across OpenAI, Anthropic, Google, Groq and more with one free workspace. E2EE vault, deep research, tools and mission control — bring your own key.",
+      "Chat across OpenAI, Anthropic, Google, Groq and more with one free workspace. E2EE vault, deep research and agentic tools — bring your own key.",
     canonical: `${SITE_URL}/chatbot`,
   },
   pricing: {
@@ -93,7 +93,7 @@ export const PAGE_SEO: Record<string, PageMeta> = {
   docs: {
     title: "Documentation — Features, Setup & Privacy",
     description:
-      "Official ShadowTalk AI documentation: workspace features, BYOK setup, ProofLoop missions, encrypted vault, on-device AI and PWA install guides.",
+      "Official ShadowTalk AI documentation: workspace features, BYOK setup, encrypted vault, on-device AI and PWA install guides.",
     canonical: `${SITE_URL}/docs`,
   },
   faq: {
@@ -249,7 +249,7 @@ export const PAGE_SEO: Record<string, PageMeta> = {
   "vs-perplexity": {
     title: "ShadowTalk AI vs Perplexity — Research With Privacy",
     description:
-      "Perplexity answers with live web citations but is always online and account-based. ShadowTalk adds offline on-device chat, private tiers and ProofLoop missions — free with BYOK.",
+      "Perplexity answers with live web citations but is always online and account-based. ShadowTalk adds offline on-device chat and private tiers — free with BYOK.",
     canonical: `${SITE_URL}/vs/perplexity`,
   },
   "vs-gemini": {
@@ -340,13 +340,13 @@ export const PAGE_SEO: Record<string, PageMeta> = {
   status: {
     title: "System Status",
     description:
-      "Live ShadowTalk AI service status: uptime, latency and incident history for chat, research, voice and ProofLoop services.",
+      "Live ShadowTalk AI service status: uptime, latency and incident history for chat, research and voice services.",
     canonical: `${SITE_URL}/status`,
   },
   changelog: {
     title: "Changelog — What Shipped",
     description:
-      "Every shipped change to ShadowTalk AI: new workspace features, live voice upgrades, ProofLoop, Appearance Studio and reliability fixes.",
+      "Every shipped change to ShadowTalk AI: new workspace features, Appearance Studio upgrades and reliability fixes.",
     canonical: `${SITE_URL}/changelog`,
   },
   downloads: {
@@ -360,12 +360,6 @@ export const PAGE_SEO: Record<string, PageMeta> = {
     description:
       "Write, run and ship code inside ShadowTalk AI: browser IDE with agent assistance, code execution and app building — no local setup required.",
     canonical: `${SITE_URL}/ide`,
-  },
-  proofloop: {
-    title: "ProofLoop — Verifiable AI Missions",
-    description:
-      "ProofLoop plans and finishes multi-step AI missions, then publishes cryptographic proof cards you can verify and share.",
-    canonical: `${SITE_URL}/proofloop`,
   },
   themes: {
     title: "Appearance Studio — Make It Yours",

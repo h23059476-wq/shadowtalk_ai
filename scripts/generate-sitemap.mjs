@@ -44,7 +44,6 @@ const EXPLICIT_POLICY = {
   "/pricing": { priority: "0.9", changefreq: "monthly" },
   "/docs": { priority: "0.8", changefreq: "weekly" },
   "/faq": { priority: "0.8", changefreq: "monthly" },
-  "/proofloop": { priority: "0.8", changefreq: "monthly" },
   "/ide": { priority: "0.7", changefreq: "monthly" },
   "/themes": { priority: "0.7", changefreq: "monthly" },
   "/downloads": { priority: "0.7", changefreq: "monthly" },

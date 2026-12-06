@@ -2176,15 +2176,6 @@ html.kbd-open [data-decorative="ambient"] {
   display: none !important;
 }
 
-/* The floating live-voice FAB would sit behind / collide with the on-screen
-   keyboard while typing — fade it out for the duration (kbd-open is set by
-   MobileViewportFix when the keyboard covers >40px of the viewport). */
-html.kbd-open .chat-voice-fab {
-  opacity: 0;
-  pointer-events: none;
-  transform: scale(0.9);
-}
-
 /* Respect the OS reduced-motion setting globally (Phase 4 accessibility):
    CSS animations/transitions collapse to near-instant without removing the
    end states. Framer-motion JS animations handle reduced motion separately. */

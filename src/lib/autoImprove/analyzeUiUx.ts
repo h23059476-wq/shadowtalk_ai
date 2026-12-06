@@ -3,7 +3,7 @@ import type { BehaviorEvent, LearnedProfile } from "./types";
 import type { UiUxSuggestion } from "./uiUxTypes";
 import { isThemeUiUxSuggestion } from "./uiUxTypes";
 
-const PRODUCT_HEAVY = ["/chatbot", "/missioncontrol", "/ide", "/research", "/workspace"];
+const PRODUCT_HEAVY = ["/chatbot", "/ide", "/research", "/workspace"];
 const DOCS_HEAVY = ["/docs", "/settings", "/help", "/faq"];
 const CREATIVE_HEAVY = ["/studio", "/presentations", "/creative"];
 

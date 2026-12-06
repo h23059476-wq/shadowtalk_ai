@@ -11,11 +11,9 @@ import { ToolType } from '@/hooks/useToolOrchestrator';
 // ToolExecutionCard extended props (stable UI surface)
 export interface ToolExecutionCardProps {
   tool: ToolType;
-  status: 'pending' | 'running' | 'complete' | 'error' | 'confirm';
+  status: 'pending' | 'running' | 'complete' | 'error';
   params?: Record<string, string>;
   result?: string;
-  onConfirm?: () => void;
-  onCancel?: () => void;
   onViewFull?: () => void;
   alert?: string;
   smartMode?: string;
@@ -64,8 +62,6 @@ export const ToolExecutionCard: React.FC<ToolExecutionCardProps> = ({
   status,
   params,
   result,
-  onConfirm,
-  onCancel,
   onViewFull,
   alert,
   smartMode,
@@ -88,9 +84,6 @@ export const ToolExecutionCard: React.FC<ToolExecutionCardProps> = ({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs font-medium text-foreground/90">{meta.label}</span>
-            {status === 'confirm' && (
-              <span className="text-[10px] text-amber-400 font-mono">Awaiting confirmation</span>
-            )}
             {alert && (
               <span className="text-[10px] text-destructive/80 font-mono">{alert}</span>
             )}
@@ -110,23 +103,6 @@ export const ToolExecutionCard: React.FC<ToolExecutionCardProps> = ({
           <span className="text-[10px] text-primary font-mono">Running...</span>
         )}
       </div>
-
-      {/* Confirmation prompt */}
-      {status === 'confirm' && (
-        <div className="px-3.5 py-3 space-y-2.5">
-          <p className="text-xs text-muted-foreground">
-            Ready to run <strong>{meta.label}</strong>?
-          </p>
-          <div className="flex items-center gap-2">
-            <Button size="sm" onClick={onConfirm} className="h-7 text-xs px-3 rounded-lg">
-              Run
-            </Button>
-            <Button size="sm" variant="ghost" onClick={onCancel} className="h-7 text-xs px-3 rounded-lg">
-              Cancel
-            </Button>
-          </div>
-        </div>
-      )}
 
       {/* Result preview */}
       {status === 'complete' && result && (

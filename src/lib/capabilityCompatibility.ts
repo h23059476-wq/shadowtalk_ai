@@ -86,7 +86,7 @@ const SHADOWTALK_INTEGRATION_CAPS: Record<FeatureRequirement, {
   },
   real_time_voice: {
     supported: false,
-    explanation: "ShadowTalk's LiveVoiceMode does not use the model's realtime API — it uses a turn-based flow with TTS",
+    explanation: "ShadowTalk does not offer real-time voice sessions — voice output uses a turn-based TTS flow",
   },
   web_search: {
     supported: true,

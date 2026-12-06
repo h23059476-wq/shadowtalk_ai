@@ -272,15 +272,4 @@ describe("BYOK regression fixes (commit 9a3dba3)", () => {
       expect(src).toContain("BYOK");
     });
   });
-
-  describe("LiveVoiceMode BYOK path", () => {
-    it("uses getByokConfig directly (not userCohort gate)", async () => {
-      const fs = await import("fs");
-      const path = await import("path");
-      const src = fs.readFileSync(
-        path.resolve(__dirname, "../../components/chat/LiveVoiceMode.tsx"), "utf-8");
-      expect(src).toContain("const byokConfig = getByokConfig()");
-      expect(src).not.toContain('userCohort === "TECH" && userApiKey');
-    });
-  });
 });

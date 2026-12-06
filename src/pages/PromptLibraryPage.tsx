@@ -3,7 +3,7 @@
  *
  * Route: /prompt-library
  *
- * 108 curated prompt packs (11,232 verified prompts) across 12 categories.
+ * 107 curated prompt packs (11,128 verified prompts) across 12 categories.
  * Pack metadata ships with the manifest; pack bodies load lazily when a pack
  * is opened. Every prompt can be copied or sent straight into the chatbot
  * via a localStorage prefill handoff picked up by ChatbotPage.
@@ -371,7 +371,7 @@ export default function PromptLibraryPage() {
         meta={{
           title: "Prompt Library",
           description:
-            "108 curated prompt packs with 11,232 tested prompts for writing, coding, marketing, study, images and more — ready to use in ShadowTalk chat.",
+            "107 curated prompt packs with 11,128 tested prompts for writing, coding, marketing, study, images and more — ready to use in ShadowTalk chat.",
           canonical: "/prompt-library",
         }}
       />

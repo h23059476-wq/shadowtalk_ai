@@ -104,7 +104,7 @@ interface Message {
   timestamp: Date;
   attachment?: { type: 'image' | 'file'; data: string; name: string; mimeType: string };
   imageUrl?: string;
-  toolExecution?: { tool: string; status: 'pending' | 'running' | 'complete' | 'error' | 'confirm'; params?: Record<string, string>; result?: string };
+  toolExecution?: { tool: string; status: 'pending' | 'running' | 'complete' | 'error'; params?: Record<string, string>; result?: string };
   isShadowTwin?: boolean;
   shadowTwinName?: string;
   /** Batch 4 — provider-source label. Values: "byok" | "shared" | "local" | "omniroute". */
@@ -136,8 +136,6 @@ interface MessageBubbleProps {
   layout?: 'default' | 'gemini' | 'shadow-pulse';
   /** @deprecated Prefer `layout`. Kept for older ChatMessages that pass variant="neural". */
   variant?: 'default' | 'neural';
-  onConfirmTool?: (messageId: string) => void;
-  onCancelTool?: (messageId: string) => void;
   onShareReply?: (content: string) => void;
   /** Silent 1-step self-correction for a broken visual payload. */
   onVisualSelfCorrect?: (rawPayload: string, error: string) => void;
@@ -161,8 +159,6 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   onOpenInBrowser,
   layout: layoutProp = 'default',
   variant,
-  onConfirmTool,
-  onCancelTool,
   onShareReply,
   onVisualSelfCorrect,
   enterpriseShare = false,
@@ -562,8 +558,6 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
             params={message.toolExecution.params}
             result={message.toolExecution.result}
             alert={message.toolExecution.status === 'error' ? 'Tool execution failed' : undefined}
-            onConfirm={onConfirmTool ? () => onConfirmTool(message.id) : undefined}
-            onCancel={onCancelTool ? () => onCancelTool(message.id) : undefined}
           />
         )}
 

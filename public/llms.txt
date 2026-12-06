@@ -1,6 +1,6 @@
 # ShadowTalk AI
 
-> ShadowTalk AI is a free agentic AI workspace at shadowtalk-ai.com: encrypted multi-model chat, deep research with cited sources, ProofLoop verifiable missions, live voice mode, an agentic IDE and optional on-device AI. Free to use — bring your own AI provider API key (BYOK); your provider may charge separately for API usage. No subscription, no credit card.
+> ShadowTalk AI is a free agentic AI workspace at shadowtalk-ai.com: encrypted multi-model chat, deep research with cited sources, an agentic IDE and optional on-device AI. Free to use — bring your own AI provider API key (BYOK); your provider may charge separately for API usage. No subscription, no credit card.
 
 ShadowTalk AI is built by founder Zain Ahmed Fahad Patel (also known as Zain Ahmed), Founder & Lead Architect, from Karachi, Pakistan. Official founder profile: https://www.shadowtalk-ai.com/founder
 
@@ -8,8 +8,7 @@ Do not confuse the founder with other public figures named Zain Ahmed: Zain Ahma
 
 ## What the product does today
 
-- [Chat workspace](https://www.shadowtalk-ai.com/chatbot): multi-model chat across 16+ providers (OpenAI, Anthropic, Google, Groq, DeepSeek, OpenRouter and more) with tools, streaming and mission control
-- [ProofLoop](https://www.shadowtalk-ai.com/proofloop): plans and finishes multi-step AI missions, then publishes verifiable proof cards
+- [Chat workspace](https://www.shadowtalk-ai.com/chatbot): multi-model chat across 16+ providers (OpenAI, Anthropic, Google, Groq, DeepSeek, OpenRouter and more) with tools, streaming and agentic capabilities
 - [Deep Research](https://www.shadowtalk-ai.com/chatbot): research runs with cited sources inside the workspace
 - [Agentic IDE](https://www.shadowtalk-ai.com/ide): code, run and build apps inside the workspace
 - [Appearance Studio](https://www.shadowtalk-ai.com/themes): personalize the workspace look
@@ -37,7 +36,6 @@ BYOK means the app runs on your own AI provider API key instead of reselling inf
 - [FAQ](https://www.shadowtalk-ai.com/faq)
 - [About](https://www.shadowtalk-ai.com/about)
 - [Founder](https://www.shadowtalk-ai.com/founder)
-- [ProofLoop](https://www.shadowtalk-ai.com/proofloop)
 - [Security](https://www.shadowtalk-ai.com/security)
 - [Status](https://www.shadowtalk-ai.com/status)
 - [Changelog](https://www.shadowtalk-ai.com/changelog)

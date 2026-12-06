@@ -19,7 +19,6 @@ import {
   Search as SearchIcon,
   ShieldCheck,
   Shield,
-  ClipboardList,
   Terminal,
   Building2,
   LineChart,
@@ -70,9 +69,8 @@ export interface PageEntry {
  * Company / Legal) one-to-one, plus the in-app Workspace and Admin surfaces.
  * Each href maps 1:1 to a rendered (non-redirect) route in App.tsx — this list
  * is regression-tested against the router in src/lib/siteLinkAudit.test.ts
- * (route coverage + Footer parity). Dynamic routes (/t/:username, /s/:slug,
- * /proof/:proofId, /mission/:id) and the /auth/action email-link handler are
- * intentionally not listed here.
+ * (route coverage + Footer parity). Dynamic routes (/t/:username, /s/:slug)
+ * and the /auth/action email-link handler are intentionally not listed here.
  */
 export const pages: PageEntry[] = [
   // === Product (mirrors footer "Product") ===
@@ -105,7 +103,7 @@ export const pages: PageEntry[] = [
     name: "Prompt Library",
     href: "/prompt-library",
     icon: Sparkles,
-    desc: "108 curated prompt packs — 11,000+ verified prompts across 12 categories",
+    desc: "107 curated prompt packs — 11,000+ verified prompts across 12 categories",
     group: "Product",
     badge: "New",
     keywords: ["prompts", "packs", "library", "templates", "verified", "copy"],
@@ -117,14 +115,6 @@ export const pages: PageEntry[] = [
     desc: "In-browser agentic IDE for React and vanilla JS projects",
     group: "Product",
     keywords: ["ide", "code", "editor", "react", "projects", "development"],
-  },
-  {
-    name: "ProofLoop Missions",
-    href: "/proofloop",
-    icon: ClipboardList,
-    desc: "AI execution verification: missions, proof cards & audit trails",
-    group: "Product",
-    keywords: ["proofloop", "missions", "verification", "proof", "audit", "execution"],
   },
   {
     name: "Public Shadow Twin Chat",

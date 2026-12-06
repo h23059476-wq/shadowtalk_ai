@@ -49,7 +49,6 @@ const ROUTES_TO_PRERENDER = [
   '/contact',
   '/downloads',
   '/ide',
-  '/proofloop',
   '/status',
   '/privacy',
   '/terms',

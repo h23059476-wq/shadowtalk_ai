@@ -4,8 +4,8 @@
  "seed": 20261114,
  "totals": {
   "categories": 12,
-  "packs": 108,
-  "prompts": 11232
+  "packs": 107,
+  "prompts": 11128
  },
  "categories": [
   {
@@ -1335,18 +1335,6 @@
       "prompts",
       "technique",
       "quality"
-     ],
-     "promptCount": 104
-    },
-    {
-     "slug": "ai-voice-live-mode",
-     "categorySlug": "ai",
-     "title": "Voice & Live Mode",
-     "description": "Scripts and setups for talking with ShadowTalk out loud.",
-     "tags": [
-      "voice",
-      "live",
-      "conversation"
      ],
      "promptCount": 104
     },

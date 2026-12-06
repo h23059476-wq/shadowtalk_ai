@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, lazy, Suspense, useCallback, useMemo } from "react";
-import { Loader2, Phone, TriangleAlert, Sparkles } from "lucide-react";
+import { Loader2, TriangleAlert, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
 // Removed broken imports
@@ -17,7 +17,6 @@ import { ModelManagerDrawer } from "@/components/ModelManagerDrawer";
 import { GUEST_LOCAL_UID } from "@/hooks/useLocalChatModels";
 import { LOCAL_MODEL_READY_EVENT } from "@/offline/BackgroundInstall";
 import { initModelManager } from "@/services/modelManager";
-const LiveVoiceMode = lazy(() => import("@/components/chat/LiveVoiceMode").then(m => ({ default: m.LiveVoiceMode })));
 const SettingsByokCard = lazy(() => import("@/components/settings/SettingsByokCard").then(m => ({ default: m.SettingsByokCard })));
 import { ChatToolbar } from "@/components/chat/ChatToolbar";
 import { ContextIndicator } from "@/components/chat/ContextIndicator";
@@ -247,14 +246,6 @@ const ChatbotPage = () => {
     showHelpFab: false
   };
 
-  const chatMission = { mission: null };
-  const activeMission = null;
-  const isMissionExecuting = false;
-  const pendingApproval = false;
-  const approveChatMissionStep = async () => {};
-  const rejectPendingStep = async () => {};
-  const cancelExecution = async () => {};
-  
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   // Intelligent-workspace Batch 4 — unified experience state.
@@ -314,7 +305,6 @@ const ChatbotPage = () => {
   const [showGoogleIntegration, setShowGoogleIntegration] = useState(false);
 
   const [showAnalytics, setShowAnalytics] = useState(false);
-  const [showShadowTalkLive, setShowShadowTalkLive] = useState(false);
   const [showShadowBrowser, setShowShadowBrowser] = useState(false);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
   const [chatShareOffer, setChatShareOffer] = useState<{ title: string; subtitle?: string; prompt?: string; answer?: string } | null>(null);
@@ -2767,26 +2757,6 @@ Structure and Content Guidelines:
       ? user.email.charAt(0).toUpperCase()
       : "G";
 
-  const goToExecute = useCallback(
-    (goal: string, deliverable?: string) => {
-      const params = new URLSearchParams({ goal });
-      if (deliverable) params.set("deliverable", deliverable);
-      navigate(`/mission-control?${params.toString()}`);
-    },
-    [navigate],
-  );
-
-  const handleConfirmTool = useCallback(
-    (messageId: string) => {
-      const msg = messages.find((m) => m.id === messageId);
-      const te = msg?.toolExecution;
-      if (!te?.params?.goal) return;
-      const mode = (te.params.mode as "general" | "strategy_report" | "research_brief" | "content_pack") || "general";
-      goToExecute(te.params.goal);
-    },
-    [messages, goToExecute],
-  );
-
   const openChatShare = useCallback(
     (assistantContent: string, userPrompt?: string) => {
       const lastUser =
@@ -2887,10 +2857,6 @@ Structure and Content Guidelines:
   }, [handleSendMessage]);
 
   const handleInputKeyPress = useCallback((_e: React.KeyboardEvent) => {}, []);
-
-  const handleToggleLiveVoice = useCallback(() => {
-    setShowShadowTalkLive(true);
-  }, []);
 
   const handleOpenImageGen = useCallback(() => {
     setChatMode("image");
@@ -3038,7 +3004,6 @@ Structure and Content Guidelines:
               encryptionBusy={chatPrivate.busy}
               onEnableEncryption={handleEnableChatEncryption}
               onDisableEncryption={chatPrivate.disablePrivateMode}
-              onToggleLiveVoice={handleToggleLiveVoice}
             />
           )}
 
@@ -3157,7 +3122,6 @@ Structure and Content Guidelines:
                     onShareReply={(content) => openChatShare(content)}
                     enterpriseShare={enterprise.isEnterpriseUser}
                     includeReferralInShare={enterprise.includeReferralInShare}
-                    onConfirmTool={handleConfirmTool}
                     onVisualSelfCorrect={handleVisualSelfCorrect}
                     messagesEndRef={messagesEndRef}
                     layout="gemini"
@@ -3256,26 +3220,6 @@ Structure and Content Guidelines:
           onStartFresh={handleLegacyVaultStartFresh}
           onDismiss={() => setLegacyVaultRecoveryOpen(false)}
         />
-
-        {/* Floating Live Voice button — visible on ALL screen sizes; fades out
-            while the on-screen keyboard is open (html.kbd-open CSS rule). */}
-        <button
-          type="button"
-          onClick={handleToggleLiveVoice}
-          className="chat-voice-fab fixed bottom-24 right-4 z-40 w-14 h-14 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 text-white shadow-[0_4px_24px_rgba(99,102,241,0.4)] flex items-center justify-center hover:scale-110 active:scale-95 transition-transform mb-[env(safe-area-inset-bottom)]"
-          aria-label="Start live voice conversation"
-        >
-          <Phone className="w-6 h-6" />
-        </button>
-
-        {/* Live Voice Mode overlay */}
-        <LiveVoiceMode
-          open={showShadowTalkLive}
-          onClose={() => setShowShadowTalkLive(false)}
-          personality={personality}
-        />
-
-      
 
       </motion.div>
       

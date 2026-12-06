@@ -2,7 +2,7 @@
  * Prompt library data access.
  *
  * The manifest (pack metadata) ships eagerly; pack bodies (104 prompts each,
- * 108 files) are code-split via import.meta.glob and fetched on demand when a
+ * 107 files) are code-split via import.meta.glob and fetched on demand when a
  * pack is opened, keeping the initial bundle small.
  */
 
@@ -49,7 +49,7 @@ export const PROMPT_LIBRARY_MANIFEST =
 export const PROMPT_LIBRARY_CATEGORIES: PromptLibraryCategory[] =
   PROMPT_LIBRARY_MANIFEST.categories;
 
-/** Flat list of all pack metadata (108 entries). */
+/** Flat list of all pack metadata (107 entries). */
 export const PROMPT_LIBRARY_PACKS: PromptLibraryPackMeta[] =
   PROMPT_LIBRARY_CATEGORIES.flatMap((c) => c.packs);
 

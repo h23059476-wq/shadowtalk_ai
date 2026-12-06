@@ -73,14 +73,8 @@ export interface DocGlossaryItem {
   definition: string;
 }
 
-export interface DocMissionStep {
-  step: number;
-  title: string;
-  description: string;
-}
-
 export const DOC_TAGLINE =
-  "ShadowTalk AI is a BYOK-first agentic workspace: bring your own provider key, feed it documents with local-first Stealth RAG, run approved local tools via MCP, and talk to a living voice presence in LIVE Mode — with on-device memory, honest token telemetry, and zero training on your data.";
+  "ShadowTalk AI is a BYOK-first agentic workspace: bring your own provider key, feed it documents with local-first Stealth RAG, and run approved local tools via MCP — with on-device memory, honest token telemetry, and zero training on your data.";
 
 export const DOC_OVERVIEW: DocOverviewSection[] = [
   {
@@ -113,18 +107,10 @@ export const DOC_OVERVIEW: DocOverviewSection[] = [
     ],
   },
   {
-    title: "LIVE Voice Mode — A Presence, Not a Chatbot",
-    paragraphs: [
-      "LIVE Mode is a full-screen voice conversation with a living avatar: a canvas-rendered presence that breathes, blinks, and morphs with real microphone and TTS amplitude, its aura re-tinting per phase (idle, listening, thinking, speaking).",
-      "Interruption is hands-free: while the AI speaks, the mic keeps metering and sustained speech hands you the floor instantly (echo-cancelled, with a grace period and cooldown so the AI never interrupts itself). Tap-to-interrupt remains as a fallback.",
-      "Replies stream in as they generate — the first sentence is spoken roughly a second after you stop talking — and a rhythm engine strips emoji and markdown before TTS and inserts punctuation-aware pauses between sentences.",
-    ],
-  },
-  {
     title: "AI Provider Routing & Hybrid Intelligence",
     paragraphs: [
       "ShadowTalk is BYOK-first: the browser streams directly to your configured provider (OpenAI, Anthropic, Google, Groq, Mistral, OpenRouter, Together, Fireworks, DeepSeek, xAI, Cohere, Perplexity, Hyperbolic, Novita, DeepInfra, and more) using your own key from Settings → Personalization → BYOK.",
-      "Streaming is native: provider deltas (onDelta) feed both the chat surface and LIVE Mode's speech pipeline, so voice replies begin speaking the first completed sentence while the rest is still generating.",
+      "Streaming is native: provider deltas (onDelta) feed the chat surface as tokens arrive, so replies render incrementally.",
       "LocalAIProvider: Manages fully offline inference using the WebLLM engine, dynamically falling back to local models when disconnected. A shared-gateway path exists for accounts without a key — with honest errors, never fake responses."
     ]
   },
@@ -182,7 +168,7 @@ export const DOC_QUICK_START: DocStep[] = [
     step: 2,
     title: "Engage with Multi-Model AI",
     description:
-      "Send prompts in /chatbot on your own BYOK provider key, drag documents in for automatic local retrieval, or tap the phone icon for LIVE voice conversation with a hands-free, interruptible presence.",
+      "Send prompts in /chatbot on your own BYOK provider key and drag documents in for automatic local retrieval.",
   },
   {
     step: 3,
@@ -194,7 +180,7 @@ export const DOC_QUICK_START: DocStep[] = [
 
 export const DOC_ROUTES: DocRouteLink[] = [
   // Core AI & Chat
-  { path: "/chatbot", label: "AI Chatbot Workspace", desc: "Main product — streaming chat on your BYOK provider, drag-drop document ingestion (Stealth RAG), MCP tool approvals, and LIVE voice mode", group: "Core AI" },
+  { path: "/chatbot", label: "AI Chatbot Workspace", desc: "Main product — streaming chat on your BYOK provider, drag-drop document ingestion (Stealth RAG), and MCP tool approvals", group: "Core AI" },
   { path: "/analytics", label: "Production Analytics", desc: "Interactive charts for message volume, token synthesis, model distribution, and downloadable reports", group: "Core AI" },
   { path: "/shadow-memory", label: "Shadow Memory Journal", desc: "100% on-device IndexedDB cryptographic ledger with parameter inspection and CSV/JSON/Log export", group: "Core AI" },
   { path: "/sessions", label: "Session History", desc: "Browse, restore, search, and manage archived chat sessions across devices", group: "Core AI" },
@@ -229,7 +215,7 @@ export const DOC_WORKSPACE_GUIDE: DocWorkspaceTopic[] = [
     title: "AI Chatbot Workspace (/chatbot)",
     items: [
       "Center Feed: High-speed streaming AI responses with syntax-highlighted code blocks, copy actions, and markdown rendering.",
-      "Composer Controls: Dynamic input supporting text, file attachments (+ Attach), voice input (Mic), keyboard fallback in LIVE Mode, and model toggling.",
+      "Composer Controls: Dynamic input supporting text, file attachments (+ Attach), voice input (Mic), and model toggling.",
       "Prompt Injection Shield: Real-time client-side heuristics that detect and neutralize prompt hacking attempts before reaching the LLM.",
       "Multi-Model Switching: Bring your own key and swap between any supported BYOK provider and model per conversation.",
       "Context Indicator: See which documents and memories are in scope for the current conversation.",
@@ -243,16 +229,6 @@ export const DOC_WORKSPACE_GUIDE: DocWorkspaceTopic[] = [
       "Automatic Retrieval: Relevant passages are retrieved into the conversation automatically — non-fatal on any failure, and the RAG module stays out of the initial chat bundle.",
       "Honest Embeddings: The default on-device embedder is lexical feature hashing (disclosed as such); remote neural embeddings are an explicit opt-in using your own BYOK key on documented endpoints only.",
       "Non-Destructive Compaction: When context overflows, a local extractive summary reshapes only the outgoing request — decisions, requirements, open questions and your recent message floor are never compacted, and stored history is never rewritten.",
-    ],
-  },
-  {
-    title: "LIVE Voice Mode",
-    items: [
-      "Living Avatar: A canvas-rendered presence that breathes, blinks, and morphs with real microphone and TTS amplitude, with a phase-colored aura (idle, listening, thinking, speaking).",
-      "Hands-Free Barge-In: Talk over the AI while it speaks — sustained speech interrupts it (echo-cancelled, with grace period and cooldown). Tap-to-interrupt remains as a fallback.",
-      "Streaming Speech: Replies are spoken sentence by sentence as the model generates, with punctuation-aware pauses and emoji/markdown stripped before TTS.",
-      "Premium Voices: ElevenLabs HD voices with your own key, browser speech-synthesis fallback otherwise.",
-      "Captions & Transcript: Live captions show your words and the AI's current sentence; a compact transcript strip keeps recent turns visible.",
     ],
   },
   {
@@ -323,12 +299,6 @@ export const DOC_FEATURES: DocFeatureItem[] = [
     badge: "Workspace",
   },
   {
-    icon: "message",
-    title: "LIVE Voice Mode",
-    description: "Full-screen voice conversation with a living avatar, hands-free barge-in, and streaming sentence-by-sentence speech.",
-    badge: "Voice",
-  },
-  {
     icon: "brain",
     title: "MCP Local Tools",
     description: "Run your local MCP servers via a zero-dependency companion with loopback pairing and approval-gated invocation.",
@@ -362,9 +332,9 @@ export const DOC_TOOLS: DocToolItem[] = [
     plan: "All Plans",
   },
   {
-    name: "Voice Input & LIVE Mode",
-    trigger: "Composer Microphone button or LIVE phone icon",
-    description: "Web Speech recognition for dictation; LIVE Mode adds a living avatar, hands-free barge-in, and streaming TTS (ElevenLabs with your key, browser fallback otherwise).",
+    name: "Voice Input",
+    trigger: "Composer Microphone button",
+    description: "Web Speech recognition for dictation — spoken words land directly in the composer, ready to edit and send.",
     plan: "All Plans",
   },
   {
@@ -396,24 +366,6 @@ export const DOC_TOOLS: DocToolItem[] = [
     trigger: "Click 'Export Report' in /analytics",
     description: "Generates an audit-ready JSON payload documenting token volumes, latency, and model metrics.",
     plan: "All Plans",
-  },
-];
-
-export const DOC_MISSION_CONTROL: DocMissionStep[] = [
-  {
-    step: 1,
-    title: "Initiate Autonomous Mission",
-    description: "Define an objective in /studio or /chatbot specifying target deliverables, tools, and constraints.",
-  },
-  {
-    step: 2,
-    title: "Multi-Agent Synthesis",
-    description: "The AI breaks the objective into subtasks, queries external sources, and executes step-by-step reasoning.",
-  },
-  {
-    step: 3,
-    title: "Review & Audit Output",
-    description: "Inspect generated code, reports, or data artifacts, with all actions logged to your local Shadow Memory.",
   },
 ];
 
@@ -451,7 +403,7 @@ export const DOC_PRICING_TIERS: DocPricingTier[] = [
       "Bring your own AI provider API key (BYOK)",
       "Choose your preferred provider and models",
       "Your provider may charge separately for API usage",
-      "Encrypted vault, missions, research, IDE included",
+      "Encrypted vault, research, IDE included",
       "No plans, no tiers, no checkout",
     ],
   },
@@ -486,10 +438,6 @@ export const DOC_GLOSSARY: DocGlossaryItem[] = [
   {
     term: "MCP Bridge",
     definition: "A zero-dependency local companion that pairs with your browser over loopback to run your MCP tools behind explicit, per-tool approvals.",
-  },
-  {
-    term: "LIVE Mode",
-    definition: "Full-screen voice conversation with a living canvas avatar, hands-free barge-in, and streaming sentence-by-sentence TTS.",
   },
   {
     term: "Business Memory",
@@ -539,10 +487,6 @@ export const DOC_FAQ: DocFaqItem[] = [
     a: "ShadowTalk is BYOK-first: add your provider key in /settings → Personalization → BYOK. Keys stay in your browser's local storage and are sent directly to the provider — never to ShadowTalk servers. The /developers page documents the provider portal.",
   },
   {
-    q: "How does LIVE voice mode work?",
-    a: "Tap the phone icon in /chatbot. You get a full-screen conversation with a living avatar: replies stream in sentence by sentence, and you can interrupt hands-free simply by speaking. ElevenLabs HD voices use your own key; browser speech synthesis is the fallback.",
-  },
-  {
     q: "What happens to documents I drop into chat?",
     a: "They are extracted, chunked, embedded and indexed entirely on your device (IndexedDB, isolated per user and project), and relevant passages are retrieved automatically into the conversation. Nothing is uploaded unless you explicitly opt into a remote embedding provider with your own key.",
   },
@@ -577,12 +521,10 @@ export const DOC_TROUBLESHOOTING: DocTroubleshootItem[] = [
     ],
   },
   {
-    issue: "LIVE voice mode has no sound or can't hear me",
+    issue: "Voice input (dictation) not working",
     solutions: [
-      "Allow microphone permissions for the site — barge-in and dictation both need the mic.",
+      "Allow microphone permissions for the site — dictation needs the mic.",
       "Use Chrome, Edge, or Safari: Web Speech recognition is not supported in all browsers (Firefox lacks it).",
-      "For premium HD voices, add an ElevenLabs key in LIVE Mode settings (gear icon); otherwise browser speech synthesis is used.",
-      "If the AI interrupts itself, lower the speaker volume — echo cancellation handles most bleed, but very loud speakers can re-trigger barge-in.",
     ],
   },
 ];
@@ -605,7 +547,6 @@ export function docSearchBlob(parts: {
     ...(parts.tools ?? DOC_TOOLS).map((t) => `${t.name} ${t.trigger} ${t.description}`),
     ...(parts.privacy ?? DOC_PRIVACY_SECTIONS).flatMap((p) => [p.title, ...p.items]),
     ...(parts.glossary ?? DOC_GLOSSARY).map((g) => `${g.term} ${g.definition}`),
-    ...DOC_MISSION_CONTROL.map((m) => `${m.title} ${m.description}`),
     ...DOC_PRICING_TIERS.flatMap((p) => [p.name, p.tagline, ...p.highlights]),
     ...parts.features.map((f) => `${f.title} ${f.description}`),
     ...parts.faq.map((f) => `${f.q} ${f.a}`),

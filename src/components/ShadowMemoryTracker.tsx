@@ -57,7 +57,6 @@ function getPageName(path: string): string {
     '/auth': 'Auth',
     '/profile': 'Profile',
     '/marketplace': 'Marketplace',
-    '/missioncontrol': 'Mission Control',
     '/presentations': 'Presentations',
     '/developers': 'Developers',
     '/privacy-score': 'Privacy Score',

@@ -416,7 +416,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       },
       {
         dimension: "Workspace around the model",
-        shadowtalk: "Research with citations, ProofLoop missions, voice mode, agentic IDE, appearance studio",
+        shadowtalk: "Research with citations, voice dictation, agentic IDE, appearance studio",
         them: "A chat box",
         edge: "shadowtalk",
       },
@@ -612,7 +612,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       },
       {
         dimension: "Verifiable agent missions",
-        shadowtalk: "ProofLoop plans, finishes and publishes cryptographic proof cards",
+        shadowtalk: "Agentic tools plan and finish multi-step work inside the workspace",
         them: "Not a capability",
         edge: "shadowtalk",
       },
@@ -658,7 +658,6 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
     related: [
       { label: "ShadowTalk vs ChatGPT", href: "/vs/chatgpt", note: "Cloud AI, compared honestly" },
       { label: "Offline AI chat guide", href: "/offline-ai-chat", note: "Research and chat with no internet" },
-      { label: "ProofLoop — verifiable AI missions", href: "/proofloop", note: "Plans, finishes, proves" },
       { label: "All comparisons", href: "/compare", note: "Every head-to-head in one place" },
     ],
     ctaLabel: "Research offline + private — free",
@@ -1195,7 +1194,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       },
       {
         dimension: "Workspace integration",
-        shadowtalk: "Chat, deep research with citations, ProofLoop missions, voice and an IDE in one synced workspace",
+        shadowtalk: "Chat, deep research with citations, voice dictation and an IDE in one synced workspace",
         them: "Windows, Edge and Microsoft 365 integration is best-in-class inside that ecosystem",
         edge: "them",
       },
@@ -1594,7 +1593,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       },
       {
         dimension: "Custom bots and sharing",
-        shadowtalk: "Workspace tools instead: research with citations, ProofLoop missions, voice, an IDE",
+        shadowtalk: "Workspace tools instead: research with citations, voice dictation, an IDE",
         them: "Create, publish and even monetize custom bots — a real ecosystem ShadowTalk doesn't try to copy",
         edge: "them",
       },

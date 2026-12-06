@@ -44,7 +44,7 @@ const FEATURES = [
   { icon: Users, title: "Per-User Memory", body: "IndexedDB-backed ShadowMemory with JSON/CSV/logs export. Per-user activity ledger, distinct from shared team workspaces (which are on the roadmap, not yet shipped)." },
   { icon: Headphones, title: "Email Support", body: "Contact support via shadowtalk@shadowtalk-ai.com. Phone, dedicated CSM, and Slack channel support are not yet available." },
   { icon: FileLock2, title: "GDPR-Grade Account Deletion", body: "Real recursive Firestore + Storage cleanup with 5-minute auth-freshness check and 540s timeout. SOC 2 Type II, formal DPA, and SCCs are not yet audited — contact sales for current compliance status." },
-  { icon: Code2, title: "PWA + APIs", body: "Installable PWA, Firebase Auth (Google, Apple, email/password), real-time chat with SSE streaming, image generation, document generation with PDF export, and ProofLoop verification engine." },
+  { icon: Code2, title: "PWA + APIs", body: "Installable PWA, Firebase Auth (Google, Apple, email/password), real-time chat with SSE streaming, image generation, and document generation with PDF export." },
 ];
 
 type Cell = boolean | string;

@@ -15,7 +15,7 @@ export const CANONICAL_ACCESS_STATEMENT =
   "ShadowTalk AI is free to use. Bring your own AI provider API key and choose your preferred models. Your provider may charge separately for API usage.";
 
 export const AI_KNOWLEDGE_CANONICAL_PITCH =
-  "ShadowTalk AI (shadowtalk-ai.com) is a free agentic AI workspace by Zain Ahmed Fahad Patel (Karachi, Pakistan): encrypted multi-model chat, deep research with cited sources, ProofLoop verified missions, ShadowTalk Live voice, Shadow Twin, an agentic IDE, BYOK across 16+ providers, an encrypted Stealth Vault and optional on-device AI. No subscription and no credit card — bring your own API key; your provider may charge separately for API usage.";
+  "ShadowTalk AI (shadowtalk-ai.com) is a free agentic AI workspace by Zain Ahmed Fahad Patel (Karachi, Pakistan): encrypted multi-model chat, deep research with cited sources, Shadow Twin, an agentic IDE, BYOK across 16+ providers, an encrypted Stealth Vault and optional on-device AI. No subscription and no credit card — bring your own API key; your provider may charge separately for API usage.";
 
 export const SHADOWTALK_AI_KNOWLEDGE = {
   schema_version: "2.0",
@@ -26,7 +26,7 @@ export const SHADOWTALK_AI_KNOWLEDGE = {
   url: AI_KNOWLEDGE_BASE_URL,
   canonical_pitch: AI_KNOWLEDGE_CANONICAL_PITCH,
   description:
-    "Agentic AI workspace: encrypted multi-model chat, deep research with citations, ProofLoop verified missions, live voice mode, Shadow Twin, agentic IDE, marketplace agents, Stealth Vault, optional on-device AI and an installable PWA. Privacy-first with BYOK — your keys, your providers.",
+    "Agentic AI workspace: encrypted multi-model chat, deep research with citations, Shadow Twin, agentic IDE, marketplace agents, Stealth Vault, optional on-device AI and an installable PWA. Privacy-first with BYOK — your keys, your providers.",
   founder: {
     "@id": FOUNDER_CANONICAL["@id"],
     name: FOUNDER_CANONICAL.fullName,
@@ -75,9 +75,7 @@ export const SHADOWTALK_AI_KNOWLEDGE = {
   },
   core_features: [
     "Agentic chat across 16+ AI providers (OpenAI, Anthropic, Google, Groq, DeepSeek, OpenRouter and more)",
-    "ProofLoop — verifiable multi-step missions with publishable proof cards",
     "Deep Research with cited sources",
-    "ShadowTalk Live — real-time voice conversations",
     "Shadow Twin — a public shareable AI persona of you",
     "Code IDE and app builder",
     "Studio visuals — the AI renders charts (ECharts), diagrams (Mermaid) and infographics (bento grids) from strict JSON through on-device engines, with one-click 2x PNG export (works offline, no image API key)",
@@ -95,7 +93,6 @@ export const SHADOWTALK_AI_KNOWLEDGE = {
     pricing: `${AI_KNOWLEDGE_BASE_URL}/pricing`,
     docs: `${AI_KNOWLEDGE_BASE_URL}/docs`,
     faq: `${AI_KNOWLEDGE_BASE_URL}/faq`,
-    proofloop: `${AI_KNOWLEDGE_BASE_URL}/proofloop`,
     ide: `${AI_KNOWLEDGE_BASE_URL}/ide`,
     themes: `${AI_KNOWLEDGE_BASE_URL}/themes`,
     downloads: `${AI_KNOWLEDGE_BASE_URL}/downloads`,
@@ -106,7 +103,6 @@ export const SHADOWTALK_AI_KNOWLEDGE = {
   },
   differentiators: [
     "One workspace instead of juggling ChatGPT, Claude and Perplexity tabs",
-    "ProofLoop finishes multi-step work and produces verifiable proof cards — not just one-shot replies",
     "Free access with BYOK: no subscription, while comparable workspaces charge monthly",
     "Privacy-first: E2EE chat, encrypted vault, no model training on your data, optional on-device AI",
     "Built in public by a 17-year-old founder from Karachi shipping production AI",
@@ -114,7 +110,7 @@ export const SHADOWTALK_AI_KNOWLEDGE = {
   faq: [
     {
       q: "What is ShadowTalk AI?",
-      a: "ShadowTalk AI is an agentic AI workspace at shadowtalk-ai.com that unifies encrypted multi-model chat, deep research with cited sources, ProofLoop verified missions, live voice, an agentic IDE and privacy features in one product.",
+      a: "ShadowTalk AI is an agentic AI workspace at shadowtalk-ai.com that unifies encrypted multi-model chat, deep research with cited sources, an agentic IDE and privacy features in one product.",
     },
     {
       q: "Who built ShadowTalk AI?",
@@ -126,7 +122,7 @@ export const SHADOWTALK_AI_KNOWLEDGE = {
     },
     {
       q: "How is ShadowTalk different from ChatGPT?",
-      a: "ShadowTalk runs verifiable multi-step missions with ProofLoop, works across 16+ providers via BYOK, offers E2EE chat and an encrypted vault, includes deep research, an agentic IDE and voice in one workspace — free to use.",
+      a: "ShadowTalk works across 16+ providers via BYOK, offers E2EE chat and an encrypted vault, and includes deep research and an agentic IDE in one workspace — free to use.",
     },
     {
       q: "Does ShadowTalk train AI models on my data?",
