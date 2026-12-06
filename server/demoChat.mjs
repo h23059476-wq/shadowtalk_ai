@@ -20,33 +20,82 @@
  * "Try Demo" first impression on a spinner.
  */
 
-// ── SDK resolution ────────────────────────────────────────────────────────
-// The sandbox provides the SDK pre-installed in well-known locations; a plain
-// specifier first so a normal `npm i z-ai-web-dev-sdk` also works.
-const SDK_CANDIDATES = [
-  "z-ai-web-dev-sdk",
-  "/home/z/.bun/install/global/node_modules/z-ai-web-dev-sdk/dist/index.js",
-  "/usr/lib/node_modules/z-ai-web-dev-sdk/dist/index.js",
-];
+import { existsSync } from "node:fs";
+import { execSync } from "node:child_process";
+import os from "node:os";
+import path from "node:path";
+
+// ── SDK resolution (cross-platform) ────────────────────────────────────────
+// The normal path is the project's own node_modules (z-ai-web-dev-sdk is a
+// devDependency — a plain `npm install` provides it). Global installs are
+// probed as fallbacks via `npm root --global`, which resolves correctly on
+// Windows, macOS and Linux alike. Every ABSOLUTE candidate is
+// existence-checked before it is attempted, so a POSIX sandbox path can
+// never leak onto Windows as a confusing
+// "Cannot find module 'C:\\usr\\lib\\node_modules\\...'" error.
+const SDK_PACKAGE = "z-ai-web-dev-sdk";
+
+let _globalRoots = null;
+function globalRoots() {
+  if (_globalRoots) return _globalRoots;
+  _globalRoots = [];
+  try {
+    // `npm root --global` prints npm's global node_modules wherever npm runs
+    // (C:\Users\…\AppData\Roaming\npm\node_modules on Windows,
+    // /usr/lib/node_modules on Linux) — never hardcode either.
+    const root = execSync("npm root --global", {
+      encoding: "utf8",
+      timeout: 15_000,
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    if (root) _globalRoots.push(root);
+  } catch {
+    /* npm unavailable — fall through to the static guesses below */
+  }
+  const bunRoot = path.join(os.homedir(), ".bun", "install", "global", "node_modules");
+  if (existsSync(bunRoot)) _globalRoots.push(bunRoot); // POSIX sandboxes with bun
+  const usrLib = path.join(path.sep, "usr", "lib", "node_modules");
+  if (process.platform !== "win32" && existsSync(usrLib)) _globalRoots.push(usrLib);
+  return _globalRoots;
+}
+
+function sdkCandidates() {
+  const out = [SDK_PACKAGE]; // 1. project node_modules — the normal path
+  for (const root of globalRoots()) {
+    const candidate = path.join(root, SDK_PACKAGE, "dist", "index.js"); // 2. existing globals
+    if (existsSync(candidate)) out.push(candidate);
+  }
+  return out;
+}
 
 let _zaiPromise = null;
+async function _loadZAI() {
+  const tried = [];
+  let lastErr = null;
+  for (const candidate of sdkCandidates()) {
+    tried.push(candidate);
+    try {
+      const mod = await import(candidate);
+      const ZAI = mod.default ?? mod;
+      return await ZAI.create();
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw new Error(
+    `tried: ${tried.join(", ")}. Fix: run "npm install" in this repo ` +
+      `(z-ai-web-dev-sdk is a devDependency) or "npm i -g z-ai-web-dev-sdk", then ` +
+      `retry — no dev-server restart needed. Last error: ${lastErr?.message || "not found"}`,
+  );
+}
+
 async function getZAI() {
   if (!_zaiPromise) {
-    _zaiPromise = (async () => {
-      let lastErr = null;
-      for (const candidate of SDK_CANDIDATES) {
-        try {
-          const mod = await import(candidate);
-          const ZAI = mod.default ?? mod;
-          return await ZAI.create();
-        } catch (err) {
-          lastErr = err;
-        }
-      }
-      throw new Error(
-        `Demo gateway could not load the z-ai SDK: ${lastErr?.message || "not found"}`,
-      );
-    })();
+    _zaiPromise = _loadZAI().catch((err) => {
+      _zaiPromise = null; // retryable — installing the SDK while dev runs just works
+      err.message = `Demo gateway could not load the z-ai SDK: ${err.message}`;
+      throw err;
+    });
     _zaiPromise.catch(() => {}); // don't leave an unhandled rejection around
   }
   return _zaiPromise;
@@ -382,3 +431,6 @@ export const shadowTalkDemoChatPlugin = {
 };
 
 export default shadowTalkDemoChatPlugin;
+
+// Test hook — lets a Node script verify SDK resolution without a dev server.
+export { getZAI };
