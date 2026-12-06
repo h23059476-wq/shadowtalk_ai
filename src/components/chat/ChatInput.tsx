@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useMemo, useState } from "react";
 import { getChatEnterToSend } from "@/lib/profilePreferences";
-import { Send, Mic, MicOff, Square, Sparkles, Volume2, Brain, ArrowRight, Globe, Lightbulb } from "lucide-react";
+import { Send, Mic, MicOff, Square, Sparkles, Volume2, Brain, ArrowUp, Globe, Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FileUpload } from "@/components/chat/FileUpload";
@@ -220,168 +220,172 @@ const ChatInputInner = ({
       <div className="relative w-full">
         {voiceBanner}
         <div className={isEmptyState ? "w-full" : "w-full px-0 py-0"}>
-          <div className="shadowtalk-composer group relative flex flex-col justify-between w-full rounded-3xl bg-card border border-border hover:border-border focus-within:border-input focus-within:ring-1 focus-within:ring-slate-600/30 shadow-xl transition-all duration-200">
-            <SlashCommandMenu
-              query={message}
-              open={slashMenuOpen}
-              onSelect={handleSlashSelect}
-              onClose={() => setSlashMenuOpen(false)}
-            />
-            {selectedFile && (
-              <div className="p-3 pb-0">
-                <FileUpload
-                  onFileSelect={onFileSelect}
-                  selectedFile={selectedFile}
-                  onClear={() => onFileSelect(null)}
+          <div className="shadowtalk-composer-wrap group relative w-full">
+            {/* Ambient aurora bloom — ignites behind the slab on hover/focus */}
+            <div className="shadowtalk-composer-aurora" aria-hidden="true" />
+
+            <div className="shadowtalk-composer relative flex flex-col w-full">
+              <SlashCommandMenu
+                query={message}
+                open={slashMenuOpen}
+                onSelect={handleSlashSelect}
+                onClose={() => setSlashMenuOpen(false)}
+              />
+              {selectedFile && (
+                <div className="px-3.5 pt-3 pb-0">
+                  <FileUpload
+                    onFileSelect={onFileSelect}
+                    selectedFile={selectedFile}
+                    onClear={() => onFileSelect(null)}
+                    disabled={isLoading}
+                    variant="gemini"
+                  />
+                </div>
+              )}
+
+              {/* Prompt area — full-width textarea with generous padding */}
+              <div className="relative w-full px-4 sm:px-5 pt-4 pb-1.5">
+                <Textarea
+                  ref={textareaRef}
+                  value={message}
+                  onChange={(e) => onMessageChange(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder={isListening ? "Listening..." : isNarrow ? "Message ShadowTalk…" : "Ask anything, brainstorm ideas, or write code..."}
+                  className="w-full resize-none border-0 bg-transparent p-0 text-base sm:text-[15.5px] text-foreground placeholder:text-muted-foreground/45 leading-relaxed focus-visible:ring-0 focus-visible:ring-offset-0 custom-scrollbar min-h-[44px] max-h-[220px]"
                   disabled={isLoading}
-                  variant="gemini"
+                  rows={1}
+                  aria-label="Chat message"
                 />
               </div>
-            )}
 
-            {/* Top Area: Full-width Textarea with generous padding */}
-            <div className="w-full px-4 pt-3.5 pb-2">
-              <Textarea
-                ref={textareaRef}
-                value={message}
-                onChange={(e) => onMessageChange(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder={isListening ? "Listening..." : isNarrow ? "Message ShadowTalk…" : "Ask anything, brainstorm ideas, or write code..."}
-                className="w-full resize-none border-0 bg-transparent p-0 text-base sm:text-[15px] text-foreground placeholder:text-muted-foreground/50 leading-relaxed focus-visible:ring-0 focus-visible:ring-offset-0 custom-scrollbar min-h-[44px] max-h-[220px]"
-                disabled={isLoading}
-                rows={1}
-                aria-label="Chat message"
-              />
-            </div>
+              {/* Toolbar: tools on the left, actions on the right */}
+              <div className="relative flex items-center justify-between gap-2 px-2.5 sm:px-3 pb-2.5 pt-0.5">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {!selectedFile && (
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div className="flex items-center">
+                            <FileUpload
+                              onFileSelect={onFileSelect}
+                              selectedFile={selectedFile}
+                              onClear={() => onFileSelect(null)}
+                              disabled={isLoading}
+                              variant="composer"
+                            />
+                          </div>
+                        </TooltipTrigger>
+                        <TooltipContent side="top" className="text-xs">
+                          Attach file or photo
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  )}
+                  {/* Web Search toggle pill — activates research mode */}
+                  <button
+                    type="button"
+                    onClick={() => onModeChange(chatMode === "research" ? "general" : "research")}
+                    disabled={isLoading}
+                    className={cn(
+                      "shadowtalk-composer__tool",
+                      chatMode === "research" && "shadowtalk-composer__tool--search"
+                    )}
+                    aria-pressed={chatMode === "research"}
+                  >
+                    <Globe className="h-3.5 w-3.5" />
+                    <span>Search</span>
+                  </button>
+                  {/* Deep Reasoning toggle pill — activates reasoning mode */}
+                  <button
+                    type="button"
+                    onClick={() => onModeChange(chatMode === "reasoning" ? "general" : "reasoning")}
+                    disabled={isLoading}
+                    className={cn(
+                      "shadowtalk-composer__tool",
+                      chatMode === "reasoning" && "shadowtalk-composer__tool--reason"
+                    )}
+                    aria-pressed={chatMode === "reasoning"}
+                  >
+                    <Lightbulb className="h-3.5 w-3.5" />
+                    <span>Reason</span>
+                  </button>
+                </div>
 
-            {/* Bottom Toolbar: Tools on Left, Actions on Right */}
-            <div className="flex items-center justify-between px-1 pt-1">
-              <div className="flex items-center space-x-2">
-                {!selectedFile && (
+                <div className="flex items-center gap-0.5 sm:gap-1">
                   <TooltipProvider>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <div className="flex items-center">
-                          <FileUpload
-                            onFileSelect={onFileSelect}
-                            selectedFile={selectedFile}
-                            onClear={() => onFileSelect(null)}
+                        {isLoading ? (
+                          <Button
+                            onClick={onStopGeneration}
+                            size="icon"
+                            variant="ghost"
+                            className="shadowtalk-composer__icon shadowtalk-composer__icon--stop"
+                            aria-label="Stop generating"
+                          >
+                            <Square className="h-4 w-4 fill-current" />
+                          </Button>
+                        ) : (
+                          <Button
+                            onClick={onToggleVoice}
+                            variant="ghost"
+                            size="icon"
+                            className={cn(
+                              "shadowtalk-composer__icon",
+                              isListening && "shadowtalk-composer__icon--live"
+                            )}
                             disabled={isLoading}
-                            variant="composer"
-                          />
-                        </div>
+                            aria-label={isListening ? "Stop voice input" : "Start voice input"}
+                            aria-pressed={isListening}
+                          >
+                            {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                          </Button>
+                        )}
                       </TooltipTrigger>
                       <TooltipContent side="top" className="text-xs">
-                        Attach file or photo
+                        {isLoading ? "Stop" : "Voice input"}
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
-                )}
-                {/* Web Search toggle pill — activates research mode */}
-                <button
-                  type="button"
-                  onClick={() => onModeChange(chatMode === "research" ? "general" : "research")}
-                  disabled={isLoading}
-                  className={cn(
-                    "flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors disabled:opacity-50",
-                    chatMode === "research"
-                      ? "bg-sky-500/15 text-sky-300 ring-1 ring-sky-500/30"
-                      : "bg-white/[0.04] hover:bg-white/[0.08] text-foreground/80"
-                  )}
-                  aria-pressed={chatMode === "research"}
-                >
-                  <Globe className="w-3.5 h-3.5 text-sky-400" />
-                  <span>Search</span>
-                </button>
-                {/* Deep Reasoning toggle pill — activates reasoning mode */}
-                <button
-                  type="button"
-                  onClick={() => onModeChange(chatMode === "reasoning" ? "general" : "reasoning")}
-                  disabled={isLoading}
-                  className={cn(
-                    "flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors disabled:opacity-50",
-                    chatMode === "reasoning"
-                      ? "bg-purple-500/15 text-purple-300 ring-1 ring-purple-500/30"
-                      : "bg-white/[0.04] hover:bg-white/[0.08] text-foreground/80"
-                  )}
-                  aria-pressed={chatMode === "reasoning"}
-                >
-                  <Lightbulb className="w-3.5 h-3.5 text-purple-400" />
-                  <span>Reason</span>
-                </button>
-              </div>
 
-              <div className="flex items-center gap-2">
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      {isLoading ? (
+                  {onToggleShadowTwin && (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
                         <Button
-                          onClick={onStopGeneration}
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8 rounded-full text-destructive hover:bg-destructive/10"
-                          aria-label="Stop generating"
-                        >
-                          <Square className="h-4 w-4 fill-current" />
-                        </Button>
-                      ) : (
-                        <Button
-                          onClick={onToggleVoice}
+                          onClick={onToggleShadowTwin}
                           variant="ghost"
                           size="icon"
                           className={cn(
-                            "h-8 w-8 rounded-full text-slate-400 hover:text-white hover:bg-white/[0.08] transition-colors",
-                            isListening && "bg-primary text-primary-foreground border-primary"
+                            "shadowtalk-composer__icon",
+                            shadowTwinActive && "shadowtalk-composer__icon--twin"
                           )}
-                          disabled={isLoading}
-                          aria-label={isListening ? "Stop voice input" : "Start voice input"}
-                          aria-pressed={isListening}
+                          aria-label={shadowTwinActive ? "Deactivate Shadow Twin" : "Activate Shadow Twin"}
+                          aria-pressed={shadowTwinActive}
                         >
-                          {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                          <Brain className="h-4 w-4" />
                         </Button>
-                      )}
-                    </TooltipTrigger>
-                    <TooltipContent side="top" className="text-xs">
-                      {isLoading ? "Stop" : "Voice input"}
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
+                      </TooltipTrigger>
+                      <TooltipContent side="top">
+                        {shadowTwinActive ? "Shadow Twin: ON" : "Shadow Twin"}
+                      </TooltipContent>
+                    </Tooltip>
+                  )}
 
-                {onToggleShadowTwin && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        onClick={onToggleShadowTwin}
-                        variant="ghost"
-                        size="icon"
-                        className={cn(
-                          "shrink-0 rounded-full transition-all",
-                          shadowTwinActive
-                            ? "bg-purple-500/30 border border-purple-400/50 text-purple-300"
-                            : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
-                        )}
-                        aria-label={shadowTwinActive ? "Deactivate Shadow Twin" : "Activate Shadow Twin"}
-                        aria-pressed={shadowTwinActive}
-                      >
-                        <Brain className="h-3.5 w-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="top">
-                      {shadowTwinActive ? "Shadow Twin: ON" : "Shadow Twin"}
-                    </TooltipContent>
-                  </Tooltip>
-                )}
+                  {/* Enter-to-send hint — only while there is something to send */}
+                  {canSend && !isLoading && (
+                    <span className="shadowtalk-composer__kbd" aria-hidden="true">↵</span>
+                  )}
 
-                <Button
-                  onClick={() => { play('send'); onSend(); }}
-                  size="icon"
-                  className="shadowtalk-composer__send h-8 w-8 rounded-full bg-white text-black shadow-sm hover:bg-slate-200 hover:scale-[1.02] active:scale-95 disabled:bg-white/10 disabled:text-white/30 disabled:opacity-60 disabled:shadow-none"
-                  disabled={!canSend || isLoading}
-                  aria-label="Send message"
-                >
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
+                  <Button
+                    onClick={() => { play('send'); onSend(); }}
+                    size="icon"
+                    className="shadowtalk-composer__send"
+                    disabled={!canSend || isLoading}
+                    aria-label="Send message"
+                  >
+                    <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2.5} />
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
