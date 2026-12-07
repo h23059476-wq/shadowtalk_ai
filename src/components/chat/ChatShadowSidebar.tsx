@@ -155,13 +155,14 @@ function ChatShadowSidebarInner({
                 transition={{ duration: 0.25, ease: SIDEBAR_EASE }}
                 whileTap={{ scale: 0.98 }}
                 className={cn(
-                  "group flex items-center rounded-xl h-9 mx-auto transition-all",
-                  "bg-white/[0.05] hover:bg-white/[0.09] border border-white/5 text-foreground hover:text-foreground",
+                  "group relative flex items-center rounded-xl h-9 mx-auto overflow-hidden lg-pill lg-newchat",
+                  "text-foreground hover:text-foreground",
                   isCollapsed ? "justify-center px-0" : "justify-between px-3"
                 )}
               >
-                <div className="flex items-center space-x-2 min-w-0">
-                  <svg className="w-4 h-4 text-slate-400 group-hover:text-foreground transition-colors shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <span aria-hidden className="lg-sheen" />
+                <div className="relative z-10 flex items-center space-x-2 min-w-0">
+                  <svg className="lg-glyph w-4 h-4 text-slate-400 group-hover:text-foreground transition-colors shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                     <path d="M12 4v16m8-8H4" />
                   </svg>
                   <motion.span
@@ -176,7 +177,7 @@ function ChatShadowSidebarInner({
                   </motion.span>
                 </div>
                 {!isCollapsed && (
-                  <kbd className="hidden sm:inline-block text-[10px] text-slate-400 font-mono px-1.5 py-0.5 rounded bg-black/30 border border-white/5">
+                  <kbd className="relative z-10 hidden sm:inline-block text-[10px] text-slate-400 font-mono px-1.5 py-0.5 rounded bg-black/30 border border-white/5">
                     ⌘K
                   </kbd>
                 )}
@@ -227,15 +228,16 @@ function ChatShadowSidebarInner({
                             onSelect?.(conv.id);
                           }}
                           className={cn(
-                            "relative w-full flex items-center space-x-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-150 group overflow-hidden",
+                            "lg-pill relative w-full flex items-center space-x-2.5 rounded-lg px-2.5 py-2 text-left group overflow-hidden",
                             isActive
-                              ? "bg-white/[0.08] text-foreground font-medium"
-                              : "text-slate-400 hover:text-foreground hover:bg-white/[0.04]"
+                              ? "lg-pill--active text-foreground font-medium"
+                              : "text-slate-400 hover:text-foreground"
                           )}
                         >
+                          <span aria-hidden className="lg-sheen" />
                           <MessageSquare
                             className={cn(
-                              "w-3.5 h-3.5 shrink-0 transition-colors",
+                              "lg-glyph relative z-10 w-3.5 h-3.5 shrink-0 transition-colors",
                               isActive ? "text-sky-400" : "text-slate-400"
                             )}
                           />
@@ -243,7 +245,7 @@ function ChatShadowSidebarInner({
 
                           <div
                             className={cn(
-                              "absolute right-2 flex items-center gap-1 opacity-0 transition-opacity",
+                              "absolute right-2 z-10 flex items-center gap-1 opacity-0 transition-opacity",
                               (isHovered || isActive) && "opacity-100"
                             )}
                           >
@@ -298,11 +300,11 @@ function ChatShadowSidebarInner({
                     onNavigate?.();
                   }}
                   className={cn(
-                    "flex items-center space-x-2.5 p-2 rounded-xl hover:bg-white/[0.05] transition-colors overflow-hidden",
+                    "lg-pill flex items-center space-x-2.5 p-2 rounded-xl overflow-hidden hover:text-foreground",
                     isCollapsed ? "px-0" : "flex-1 min-w-0"
                   )}
                 >
-                  <div className="w-8 h-8 shrink-0 rounded-full bg-gradient-to-tr from-sky-400 to-indigo-600 flex items-center justify-center text-foreground font-medium text-xs shadow-sm">
+                  <div className="lg-glyph w-8 h-8 shrink-0 rounded-full bg-gradient-to-tr from-sky-400 to-indigo-600 flex items-center justify-center text-foreground font-medium text-xs shadow-sm">
                     {userInitials || "U"}
                   </div>
                   <motion.div
@@ -311,7 +313,7 @@ function ChatShadowSidebarInner({
                       width: isCollapsed ? 0 : "auto",
                     }}
                     transition={{ duration: 0.18, ease: SIDEBAR_EASE }}
-                    className="flex flex-col min-w-0 text-left whitespace-nowrap overflow-hidden"
+                    className="relative z-10 flex flex-col min-w-0 text-left whitespace-nowrap overflow-hidden"
                   >
                     <span className="text-xs font-medium text-foreground group-hover:text-foreground truncate">{formattedName}</span>
                     <span className="text-[11px] text-slate-400 truncate">{planLabel}</span>

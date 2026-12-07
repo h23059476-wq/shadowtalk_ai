@@ -2867,4 +2867,289 @@ html.lean-motion .liquid-nav__cta:hover {
   }
 }
 
+/* ============================================================
+   Liquid Glass — sidebar controls & suggestion cards
+   (unlayered, bottom of file, so it beats Tailwind utilities
+   without !important). Same design language as .liquid-nav.
+   ============================================================ */
+
+/* --- Sidebar pills: nav rows, New chat, recents, profile ----- */
+
+.lg-pill {
+  --tint: 34 211 238;
+  position: relative;
+  border: 1px solid rgb(255 255 255 / 0.06);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.05) 0%, rgb(255 255 255 / 0.015) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition:
+    border-color 0.3s ease,
+    box-shadow 0.3s ease,
+    transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Specular liquid rim — bright light bending around the edge */
+.lg-pill::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg,
+    rgb(255 255 255 / 0.55) 0%,
+    rgb(255 255 255 / 0.10) 28%,
+    rgb(148 163 184 / 0.16) 55%,
+    rgb(var(--tint) / 0.42) 82%,
+    rgb(168 85 247 / 0.30) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box exclude, linear-gradient(#fff 0 0);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+/* Tinted liquid that rises from the bottom on hover */
+.lg-pill::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  background:
+    radial-gradient(90% 130% at 18% 120%, rgb(var(--tint) / 0.16) 0%, transparent 60%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.05) 0%, rgb(var(--tint) / 0.05) 100%);
+  opacity: 0;
+  transform: translateY(38%);
+  transition: opacity 0.28s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.lg-pill:hover {
+  border-color: rgb(255 255 255 / 0.14);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 6px 18px -8px rgb(var(--tint) / 0.50);
+  transform: translateY(-1px);
+}
+
+.lg-pill:hover::before {
+  opacity: 1;
+}
+
+.lg-pill:hover::after {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.lg-pill:active {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 0.1s;
+}
+
+/* Persistently-lit glass for the active route */
+.lg-pill--active {
+  border-color: rgb(255 255 255 / 0.13);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.15),
+    0 4px 16px -8px rgb(34 211 238 / 0.45);
+}
+
+.lg-pill--active::before {
+  opacity: 0.7;
+}
+
+.lg-pill--active::after {
+  opacity: 0.65;
+  transform: translateY(0);
+}
+
+/* New chat pill — richer resting glass with a cyan underglow */
+.lg-newchat {
+  border-color: rgb(255 255 255 / 0.12);
+  background:
+    radial-gradient(120% 150% at 12% 0%, rgb(34 211 238 / 0.10) 0%, transparent 55%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.10) 0%, rgb(255 255 255 / 0.04) 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 -8px 14px -10px rgb(34 211 238 / 0.35),
+    0 4px 14px -8px rgb(2 6 23 / 0.5);
+}
+
+.lg-newchat:hover {
+  border-color: rgb(34 211 238 / 0.38);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    inset 0 -8px 14px -10px rgb(34 211 238 / 0.45),
+    0 8px 22px -8px rgb(34 211 238 / 0.55);
+}
+
+/* Light streak that sweeps across the glass on hover */
+.lg-sheen {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 55%;
+  background: linear-gradient(105deg,
+    transparent 0%,
+    rgb(255 255 255 / 0.10) 38%,
+    rgb(255 255 255 / 0.22) 50%,
+    rgb(255 255 255 / 0.10) 62%,
+    transparent 100%);
+  transform: translateX(-130%) skewX(-18deg);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.lg-pill:hover .lg-sheen,
+.lg-card:hover .lg-sheen {
+  animation: lg-sheen-sweep 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes lg-sheen-sweep {
+  0%   { transform: translateX(-130%) skewX(-18deg); opacity: 0; }
+  12%  { opacity: 1; }
+  100% { transform: translateX(230%) skewX(-18deg); opacity: 0; }
+}
+
+/* Glyph micro-interaction — icon springs up on hover */
+.lg-glyph {
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.2s ease;
+}
+
+.lg-pill:hover .lg-glyph,
+.lg-card:hover .lg-glyph {
+  transform: scale(1.15);
+}
+
+/* --- Suggestion / demo mission cards ------------------------- */
+
+.lg-card {
+  --tint: 34 211 238;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.09);
+  background:
+    radial-gradient(120% 140% at 10% -20%, rgb(255 255 255 / 0.10) 0%, transparent 55%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.07) 0%, rgb(255 255 255 / 0.025) 100%);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 6px 18px -10px rgb(2 6 23 / 0.55);
+  transition:
+    border-color 0.3s ease,
+    box-shadow 0.3s ease,
+    transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  will-change: transform;
+}
+
+.lg-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg,
+    rgb(255 255 255 / 0.55) 0%,
+    rgb(255 255 255 / 0.10) 28%,
+    rgb(148 163 184 / 0.16) 55%,
+    rgb(var(--tint) / 0.42) 82%,
+    rgb(168 85 247 / 0.30) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box exclude, linear-gradient(#fff 0 0);
+  opacity: 0.55;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+/* Wet top dome + bottom tint pool — brightens on hover */
+.lg-card::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  background:
+    radial-gradient(120% 62% at 16% -22%, rgb(255 255 255 / 0.13) 0%, transparent 55%),
+    radial-gradient(90% 55% at 86% -30%, rgb(var(--tint) / 0.10) 0%, transparent 60%),
+    radial-gradient(100% 90% at 50% 115%, rgb(var(--tint) / 0.10) 0%, transparent 65%);
+  opacity: 0.8;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.lg-card:hover {
+  border-color: rgb(255 255 255 / 0.18);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 12px 28px -10px rgb(var(--tint) / 0.45),
+    0 4px 12px -6px rgb(2 6 23 / 0.5);
+  transform: translateY(-2px);
+}
+
+.lg-card:hover::before {
+  opacity: 1;
+}
+
+.lg-card:hover::after {
+  opacity: 1;
+}
+
+.lg-card:active {
+  transform: translateY(0) scale(0.975);
+  transition-duration: 0.1s;
+}
+
+.lg-icon {
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
+}
+
+.lg-card:hover .lg-icon {
+  transform: scale(1.15);
+  box-shadow:
+    0 0 0 1px rgb(var(--tint) / 0.30),
+    0 6px 16px -6px rgb(var(--tint) / 0.55);
+}
+
+/* --- Lean-motion / reduced-motion guards --------------------- */
+
+html.lean-motion .lg-pill:hover,
+html.lean-motion .lg-pill:active,
+html.lean-motion .lg-card:hover,
+html.lean-motion .lg-card:active {
+  transform: none !important;
+}
+
+html.lean-motion .lg-pill:hover .lg-sheen,
+html.lean-motion .lg-card:hover .lg-sheen {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-pill,
+  .lg-pill::before,
+  .lg-pill::after,
+  .lg-card,
+  .lg-card::before,
+  .lg-card::after,
+  .lg-sheen,
+  .lg-glyph,
+  .lg-icon {
+    transition: none !important;
+    animation: none !important;
+  }
+  .lg-pill:hover,
+  .lg-pill:active,
+  .lg-card:hover,
+  .lg-card:active {
+    transform: none !important;
+  }
+  .lg-card:hover .lg-icon,
+  .lg-pill:hover .lg-glyph,
+  .lg-card:hover .lg-glyph {
+    transform: none !important;
+  }
+}
+
 

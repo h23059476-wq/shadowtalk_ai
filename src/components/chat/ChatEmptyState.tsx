@@ -38,6 +38,7 @@ const SUGGESTIONS = [
     subtitle: "Synthesize trends & competitive edge",
     icon: TrendingUp,
     iconBg: "bg-sky-500/10 text-sky-400",
+    tint: "34 211 238", // sky
     prompt: "Analyze the competitive landscape, market drivers, and TAM for ",
   },
   {
@@ -46,6 +47,7 @@ const SUGGESTIONS = [
     subtitle: "Data pipeline with async workers",
     icon: Code,
     iconBg: "bg-amber-500/10 text-amber-400",
+    tint: "251 191 36", // amber
     prompt: "Write a Python script that builds a data pipeline with async workers: ",
   },
   {
@@ -54,6 +56,7 @@ const SUGGESTIONS = [
     subtitle: "SaaS hook angles & positioning",
     icon: Lightbulb,
     iconBg: "bg-purple-500/10 text-purple-400",
+    tint: "192 132 252", // purple
     prompt: "Brainstorm product ideas with SaaS hook angles and positioning for ",
   },
   {
@@ -62,6 +65,7 @@ const SUGGESTIONS = [
     subtitle: "Extract key takeaways & decisions",
     icon: FileText,
     iconBg: "bg-emerald-500/10 text-emerald-400",
+    tint: "52 211 153", // emerald
     prompt: "Summarize this document, extracting the key takeaways and decisions: ",
   },
 ] as const;
@@ -134,6 +138,7 @@ function ChatEmptyStateInner({
                 subtitle: "Summarize key developments",
                 icon: TrendingUp,
                 iconBg: "bg-emerald-500/10 text-emerald-400",
+                tint: "52 211 153", // emerald
                 prompt: "Research the latest developments in AI agents and summarize the key trends.",
               },
               {
@@ -141,6 +146,7 @@ function ChatEmptyStateInner({
                 subtitle: "CSV analysis tool",
                 icon: Code,
                 iconBg: "bg-amber-500/10 text-amber-400",
+                tint: "251 191 36", // amber
                 prompt: "Create a Python tool that analyzes a CSV and generates insights.",
               },
               {
@@ -148,6 +154,7 @@ function ChatEmptyStateInner({
                 subtitle: "Explain key patterns",
                 icon: Lightbulb,
                 iconBg: "bg-purple-500/10 text-purple-400",
+                tint: "192 132 252", // purple
                 prompt: "Analyze this sample dataset and explain the most important patterns.",
               },
             ].map((item) => {
@@ -160,12 +167,14 @@ function ChatEmptyStateInner({
                     settingsHapticTick();
                     if (onExecuteDemo) onExecuteDemo(item.prompt);
                   }}
-                  className="flex items-center space-x-3 p-3 rounded-2xl bg-card/60 hover:bg-muted border border-border/80 hover:border-border transition-all text-left group"
+                  style={{ "--tint": item.tint } as React.CSSProperties}
+                  className="lg-card flex items-center space-x-3 p-3 rounded-2xl text-left group"
                 >
-                  <div className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${item.iconBg}`}>
+                  <span aria-hidden className="lg-sheen" />
+                  <div className={`lg-icon w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${item.iconBg}`}>
                     <Icon className="w-3.5 h-3.5" />
                   </div>
-                  <div className="min-w-0">
+                  <div className="relative z-10 min-w-0">
                     <p className="text-xs font-medium text-foreground group-hover:text-white truncate">{item.title}</p>
                     <p className="text-[11px] text-slate-400 truncate">{item.subtitle}</p>
                   </div>
@@ -185,12 +194,14 @@ function ChatEmptyStateInner({
                     settingsHapticTick();
                     onSelectPrompt(item.prompt);
                   }}
-                  className="flex items-center space-x-3 p-3 rounded-2xl bg-card/60 hover:bg-muted border border-border/80 hover:border-border transition-all text-left group"
+                  style={{ "--tint": item.tint } as React.CSSProperties}
+                  className="lg-card flex items-center space-x-3 p-3 rounded-2xl text-left group"
                 >
-                  <div className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${item.iconBg}`}>
+                  <span aria-hidden className="lg-sheen" />
+                  <div className={`lg-icon w-7 h-7 rounded-xl flex items-center justify-center shrink-0 ${item.iconBg}`}>
                     <Icon className="w-3.5 h-3.5" />
                   </div>
-                  <div className="min-w-0">
+                  <div className="relative z-10 min-w-0">
                     <p className="text-xs font-medium text-foreground group-hover:text-white truncate">{item.title}</p>
                     <p className="text-[11px] text-slate-400 truncate">{item.subtitle}</p>
                   </div>

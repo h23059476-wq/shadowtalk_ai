@@ -1,5 +1,6 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { motion, LayoutGroup } from "framer-motion";
+import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { CHAT_SIDEBAR_NAV, type ChatSidebarNavItem } from "@/lib/chatSidebarNav";
 import { useSettingsMotion } from "@/hooks/useSettingsMotion";
@@ -15,6 +16,19 @@ interface ChatSidebarNavListProps {
   collapsed: boolean;
   onItemClick?: () => void;
 }
+
+/** Per-route liquid tint (rgb triplet) — matches the landing nav language */
+const NAV_TINTS: Record<string, string> = {
+  "/chatbot": "34 211 238", // cyan
+  "/prompt-library": "192 132 252", // purple
+  "/home": "52 211 153", // emerald
+  "/shadow-twin": "129 140 248", // indigo
+  "/themes": "244 114 182", // pink
+  "/settings": "148 163 184", // slate
+  "/pricing": "251 191 36", // amber
+  "/docs": "56 189 248", // sky
+  "/founder": "45 212 191", // teal
+};
 
 function NavRow({
   item,
@@ -33,19 +47,21 @@ function NavRow({
 
   const inner = (
     <motion.span
+      style={{ "--tint": NAV_TINTS[item.to] ?? "34 211 238" } as CSSProperties}
       className={cn(
-        "group relative flex items-center rounded-lg text-[13px] transition-colors duration-150 py-2 overflow-hidden",
+        "group relative flex items-center rounded-lg text-[13px] py-2 overflow-hidden lg-pill",
         collapsed ? "justify-center w-10 mx-auto px-0" : "space-x-2.5 px-2.5 w-full",
         active
-          ? "bg-white/[0.08] text-white font-medium"
-          : "text-slate-400 hover:text-foreground hover:bg-white/[0.04]",
+          ? "lg-pill--active text-white font-medium"
+          : "text-slate-400 hover:text-foreground",
       )}
       whileTap={{ scale: 0.97 }}
       transition={spring}
     >
+      <span aria-hidden className="lg-sheen" />
       <Icon
         className={cn(
-          "relative z-10 h-4 w-4 shrink-0",
+          "lg-glyph relative z-10 h-4 w-4 shrink-0",
           active ? "text-sky-400" : "text-slate-400 group-hover:text-foreground/80",
         )}
       />
