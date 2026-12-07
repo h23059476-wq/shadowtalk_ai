@@ -373,6 +373,12 @@ export const PAGE_SEO: Record<string, PageMeta> = {
       "Live side-by-side AI model comparisons on real prompts: coding, reasoning, writing and math — see actual responses before you choose.",
     canonical: `${SITE_URL}/benchmarks`,
   },
+  promptLibrary: {
+    title: "Prompt Library — 107 Curated Prompt Packs, 11,128 Tested Prompts",
+    description:
+      "A free prompt library of 107 curated prompt packs (11,128 machine-verified prompts) for writing, coding, marketing, study and images — every prompt unique, clean and one click from ShadowTalk chat.",
+    canonical: `${SITE_URL}/prompt-library`,
+  },
   privacy: {
     title: "Privacy Policy",
     description:
@@ -411,6 +417,11 @@ export function getOrganizationSchema() {
     slogan: SHADOWTALK_AI_KNOWLEDGE.tagline,
     description: SHADOWTALK_AI_KNOWLEDGE.description,
     founder: { "@id": FOUNDER_CANONICAL["@id"] },
+    foundingDate: FOUNDER_CANONICAL.founded,
+    foundingLocation: {
+      "@type": "Place",
+      name: `${FOUNDER_CANONICAL.location.city}, ${FOUNDER_CANONICAL.location.country}`,
+    },
     sameAs: [...SOCIAL_SAME_AS],
     contactPoint: {
       "@type": "ContactPoint",
@@ -433,6 +444,7 @@ export function getPersonSchema() {
     additionalName: FOUNDER_CANONICAL.additionalName,
     familyName: FOUNDER_CANONICAL.familyName,
     jobTitle: FOUNDER_CANONICAL.jobTitle,
+    additionalJobTitle: FOUNDER_CANONICAL.additionalJobTitle,
     description: FOUNDER_CANONICAL.description,
     url: `${SITE_URL}/founder`,
     worksFor: { "@id": `${SITE_URL}/#organization` },

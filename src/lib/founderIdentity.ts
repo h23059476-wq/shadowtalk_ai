@@ -36,7 +36,7 @@ export const FOUNDER_CANONICAL = {
     url: "https://www.shadowtalk-ai.com",
   },
   description:
-    "Zain Ahmed Fahad Patel (also known as Zain Ahmed) is the founder and lead architect of ShadowTalk AI, a sovereign local-first AI workspace from Karachi, Pakistan. He builds encrypted chat, offline on-device LLM pipelines, and agentic developer tools — not fashion, theatre, or entertainment.",
+    "Zain Ahmed Fahad Patel (also known as Zain Ahmed) is the founder and lead architect of ShadowTalk AI, a sovereign local-first AI workspace from Karachi, Pakistan, founded in February 2022 when he was 14; he is 18 now (2026). He builds encrypted chat, offline on-device LLM pipelines, and agentic developer tools — not fashion, theatre, or entertainment.",
   location: {
     city: "Karachi",
     region: "Sindh",

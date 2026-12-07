@@ -37,6 +37,7 @@ import {
   X,
 } from "lucide-react";
 import SEOHead from "@/components/SEOHead";
+import { PAGE_SEO } from "@/lib/seo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -368,11 +369,25 @@ export default function PromptLibraryPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SEOHead
-        meta={{
-          title: "Prompt Library",
-          description:
-            "107 curated prompt packs with 11,128 tested prompts for writing, coding, marketing, study, images and more — ready to use in ShadowTalk chat.",
-          canonical: "/prompt-library",
+        meta={PAGE_SEO.promptLibrary}
+        structuredData={{
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          name: "ShadowTalk AI Prompt Library",
+          url: PAGE_SEO.promptLibrary.canonical,
+          description: PAGE_SEO.promptLibrary.description,
+          isPartOf: { "@id": "https://www.shadowtalk-ai.com/#website" },
+          about: { "@id": "https://www.shadowtalk-ai.com/#application" },
+          mainEntity: {
+            "@type": "ItemList",
+            numberOfItems: PROMPT_LIBRARY_TOTALS.packs,
+            itemListElement: PROMPT_LIBRARY_PACKS.slice(0, 12).map((pack, i) => ({
+              "@type": "ListItem",
+              position: i + 1,
+              name: pack.title,
+              url: `https://www.shadowtalk-ai.com/prompt-library#${pack.slug}`,
+            })),
+          },
         }}
       />
 

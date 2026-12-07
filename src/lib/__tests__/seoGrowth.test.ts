@@ -326,7 +326,7 @@ describe("seo growth: guide fleet + llms-full.txt (GEO)", () => {
     // entity facts
     expect(llmsFull).toContain("Zain Ahmed Fahad Patel");
     expect(llmsFull).toContain("https://www.shadowtalk-ai.com/founder");
-    expect(llmsFull).toContain("Last updated: 2026-11-25");
+    expect(llmsFull).toContain("Last updated: 2026-12-07");
     // privacy + honesty facts
     expect(llmsFull).toContain("AES-256-GCM");
     expect(llmsFull).toContain("stored server-side");
