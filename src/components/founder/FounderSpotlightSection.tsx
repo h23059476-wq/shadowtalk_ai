@@ -58,7 +58,7 @@ const FounderSpotlightSection = () => {
                 {FOUNDER_CANONICAL.fullName}
               </h3>
               <p className="text-xs font-mono text-cyan-400 mb-3">
-                also known as {FOUNDER_CANONICAL.shortName} · Founded Feb 2024
+                also known as {FOUNDER_CANONICAL.shortName} · Founded Feb 2022
               </p>
 
               <p className="text-sm leading-relaxed text-slate-300 mb-6">

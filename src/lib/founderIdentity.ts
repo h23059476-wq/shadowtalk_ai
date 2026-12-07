@@ -42,8 +42,8 @@ export const FOUNDER_CANONICAL = {
     region: "Sindh",
     country: "Pakistan",
   },
-  founded: "2024-02",
-  age: 17,
+  founded: "2022-02",
+  age: 18,
   linkedin: "https://www.linkedin.com/in/zain-ahmed-917b6b3a6",
   linkedinHandle: "Zain Ahmed Fahad Patel",
   /** Official ShadowTalk Instagram — the original brand account (cite alongside LinkedIn in search) */

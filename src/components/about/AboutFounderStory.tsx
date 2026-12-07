@@ -101,7 +101,7 @@ const AboutFounderStory = () => {
           <div className="max-w-2xl mx-auto mb-8">
             <h3 className="text-2xl font-bold mb-4">Meet the Founder</h3>
             <p className="text-muted-foreground leading-relaxed mb-6">
-              Zain Ahmed is a 17-year-old developer from Karachi who built ShadowTalk AI from the ground up. Driven by a passion for privacy and autonomous AI, he created a platform where conversations belong to the user, not the server. ShadowTalk is proof that age and location are not limits when you have the vision to build the future.
+              Zain Ahmed is a 18-year-old developer from Karachi who built ShadowTalk AI from the ground up. Driven by a passion for privacy and autonomous AI, he created a platform where conversations belong to the user, not the server. ShadowTalk is proof that age and location are not limits when you have the vision to build the future.
             </p>
             <div className="flex justify-center gap-4 mb-8">
               <a 

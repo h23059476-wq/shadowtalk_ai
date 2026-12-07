@@ -30,7 +30,7 @@ const proofCards = [
   {
     icon: MapPin,
     title: "Built in Karachi, used globally",
-    desc: "~48% of traffic from the US, ~20% from Pakistan — a 17-year-old founder shipping world-class AI from home.",
+    desc: "~48% of traffic from the US, ~20% from Pakistan — a 18-year-old founder shipping world-class AI from home.",
     borderColor: "border-l-secondary",
     bg: "bg-secondary/10",
     iconColor: "text-secondary",

@@ -99,7 +99,7 @@ const STATIC_FAQS: FAQItem[] = [
     id: "faq-who-built",
     category: "founder",
     question: "Who built ShadowTalk AI?",
-    answer: "ShadowTalk AI was founded and architected by Zain Ahmed Fahad Patel (Zain Ahmed), a 17-year-old AI solutions engineer from Karachi, Pakistan, committed to shipping production-grade agentic tooling worldwide.",
+    answer: "ShadowTalk AI was founded and architected by Zain Ahmed Fahad Patel (Zain Ahmed), a 18-year-old AI solutions engineer from Karachi, Pakistan, committed to shipping production-grade agentic tooling worldwide.",
   },
   {
     id: "faq-private-ai",

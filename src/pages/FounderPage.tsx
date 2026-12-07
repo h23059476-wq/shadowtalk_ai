@@ -46,7 +46,7 @@ import { toast } from "sonner";
 const FOUNDER_FAQS = [
   {
     q: "Are you really building this alone?",
-    a: "Yes. I'm 17 and I write all the code for ShadowTalk AI myself from my room in Karachi. My co-founder Fatima helps with the architecture of the client-side ledger and UI state, but we don't have a massive engineering team. Just a lot of late nights.",
+    a: "Yes. I'm 18 and I write all the code for ShadowTalk AI myself from my room in Karachi. My co-founder Fatima helps with the architecture of the client-side ledger and UI state, but we don't have a massive engineering team. Just a lot of late nights.",
   },
   {
     q: "How did you learn to build an AI OS?",
@@ -197,7 +197,7 @@ const FounderPage = () => {
                   className="gap-1.5 py-1 px-3 text-muted-foreground text-xs rounded-full border border-border/50"
                 >
                   <Calendar className="h-3.5 w-3.5 text-primary" />
-                  Age 17
+                  Age 18
                 </Badge>
               </div>
 
@@ -206,7 +206,7 @@ const FounderPage = () => {
                 id="founder-headline"
                 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.1] mb-6 text-foreground"
               >
-                I'm Zain. I'm 17. And I'm building the AI I wished existed.
+                I'm Zain. I'm 18. And I'm building the AI I wished existed.
               </h1>
 
               <div

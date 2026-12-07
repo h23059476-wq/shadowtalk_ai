@@ -7,7 +7,7 @@ import { fadeUp, fadeUpStagger } from "./aboutMotion";
 import { SocialLinks } from "@/components/SocialLinks";
 
 const HERO_LINES = [
-  "I am Zain Ahmed — 17, from Karachi, building sovereign AI.",
+  "I am Zain Ahmed — 18, from Karachi, building sovereign AI.",
   "Users said offline access with limited data was a good experience — 5/5.",
   "ShadowTalk is proof that Pakistan ships world-class tech.",
 ];

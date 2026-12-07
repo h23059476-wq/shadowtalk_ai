@@ -492,7 +492,7 @@ export const pages: PageEntry[] = [
     name: "Founder: Zain Ahmed",
     href: "/founder",
     icon: User,
-    desc: "Zain Ahmed Fahad Patel — 17-year-old founder story, Karachi roots, GIAIC, vision & contacts",
+    desc: "Zain Ahmed Fahad Patel — 18-year-old founder story, Karachi roots, GIAIC, vision & contacts",
     group: "Company",
     badge: "Founder",
     keywords: ["founder", "zain", "ahmed", "patel", "story", "karachi", "giaic", "zia khan", "creator", "architect"],

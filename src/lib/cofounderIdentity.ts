@@ -32,7 +32,7 @@ export const COFOUNDER_CANONICAL = {
     region: "Sindh",
     country: "Pakistan",
   },
-  founded: "2024-02",
+  founded: "2022-02",
   canonicalProfileUrl: "https://www.shadowtalk-ai.com/fatima",
   profilePages: [
     "https://www.shadowtalk-ai.com/fatima",

@@ -12,7 +12,7 @@ export const FOUNDER_STORY_CHAPTERS: FounderStoryChapter[] = [
     id: "question",
     title: "Where do your words go?",
     body: [
-      "At seventeen in Karachi, Zain Ahmed asked a question most people skip past when they open ChatGPT: what happens to the words you type when you're sad, stuck, or building something the world hasn't seen yet?",
+      "At fourteen in Karachi, Zain Ahmed asked a question most people skip past when they open ChatGPT: what happens to the words you type when you're sad, stuck, or building something the world hasn't seen yet?",
       "Legacy AI keeps them. ShadowTalk was built so some conversations can fade — on purpose.",
     ],
   },
@@ -48,7 +48,7 @@ export const FOUNDER_STORY_CHAPTERS: FounderStoryChapter[] = [
     id: "door",
     title: "Another door",
     body: [
-      "Pakistan doesn't make it easy for a seventeen-year-old to collect payments online. Stripe wasn't built for him — so he built JazzCash, Easypaisa, bank transfer, and USDT checkout instead.",
+      "Pakistan doesn't make it easy for a fourteen-year-old to collect payments online. Stripe wasn't built for him — so he built JazzCash, Easypaisa, bank transfer, and USDT checkout instead.",
       "Pro at Rs 1,499. Upload a receipt. Get verified. No waiting for permission from a payment processor half a world away.",
     ],
   },
@@ -68,5 +68,5 @@ export const FOUNDER_STORY_INTRO = {
   badge: "The Founder Story",
   headline: "Built in a shadow. Seen in the light.",
   subhead:
-    "Not a résumé — the short version of how a seventeen-year-old in Karachi built privacy-first AI while the world said wait.",
+    "Not a résumé — the short version of how a fourteen-year-old in Karachi built privacy-first AI while the world said wait.",
 };

@@ -9,7 +9,7 @@ const team = [
     name: "Zain Ahmed",
     role: "CEO & Founder",
     avatar: "ZA",
-    desc: "17-year-old AI Architect building sovereign intelligence infrastructure from Karachi.",
+    desc: "18-year-old AI Architect building sovereign intelligence infrastructure from Karachi.",
     tags: ["AI Architecture", "Full-Stack", "Vision"],
     gradient: "from-primary to-secondary",
     link: "/founder",

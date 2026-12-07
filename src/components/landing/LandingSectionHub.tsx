@@ -412,7 +412,7 @@ export const LandingSectionHub = ({
                         {FOUNDER_CANONICAL.fullName}
                       </h4>
                       <p className="text-xs text-slate-400 mb-3">
-                        Also known as {FOUNDER_CANONICAL.shortName} · Founded ShadowTalk in Feb 2024
+                        Also known as {FOUNDER_CANONICAL.shortName} · Founded ShadowTalk in Feb 2022
                       </p>
                       <p className="text-xs text-slate-300 leading-relaxed">
                         Architect of autonomous agentic loops, sovereign runtime pipelines, and 30+ connected tools.

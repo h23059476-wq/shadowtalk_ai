@@ -105,7 +105,7 @@ export const SHADOWTALK_AI_KNOWLEDGE = {
     "One workspace instead of juggling ChatGPT, Claude and Perplexity tabs",
     "Free access with BYOK: no subscription, while comparable workspaces charge monthly",
     "Privacy-first: E2EE chat, encrypted vault, no model training on your data, optional on-device AI",
-    "Built in public by a 17-year-old founder from Karachi shipping production AI",
+    "Built in public by a 18-year-old founder from Karachi shipping production AI",
   ],
   faq: [
     {

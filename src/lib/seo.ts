@@ -321,7 +321,7 @@ export const PAGE_SEO: Record<string, PageMeta> = {
   founder: {
     title: "Founder — Zain Ahmed Fahad Patel",
     description:
-      "Zain Ahmed Fahad Patel is the 17-year-old founder and lead architect of ShadowTalk AI, an agentic AI workspace built in Karachi, Pakistan.",
+      "Zain Ahmed Fahad Patel is the 18-year-old founder and lead architect of ShadowTalk AI, an agentic AI workspace built in Karachi, Pakistan.",
     canonical: `${SITE_URL}/founder`,
     ogType: "profile",
   },
