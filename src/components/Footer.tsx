@@ -146,6 +146,25 @@ const Footer = () => {
                 </LandingAnimate>
               ))}
             </LandingStagger>
+
+            {/* Directory badge — Micro Hunts backlink verification (verbatim embed) */}
+            <div className="mt-5">
+              <p className="text-xs font-semibold text-foreground/80 mb-2">Featured On</p>
+              <a
+                href="https://microhunts.com/projects/shadowtalk-ai?utm_source=badge"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Featured on Micro Hunts"
+                className="inline-block opacity-90 hover:opacity-100 transition-opacity"
+              >
+                <img
+                  src="https://microhunts.com/microhunts/images/badges/featured-on-dark.svg"
+                  alt="Featured on Micro Hunts"
+                  style={{ height: 44, width: "auto" }}
+                  loading="lazy"
+                />
+              </a>
+            </div>
           </LandingAnimate>
 
           {footerSections.map((section, i) => (
