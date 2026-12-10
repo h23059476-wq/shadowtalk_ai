@@ -18,6 +18,7 @@ import {
 import { Link } from 'react-router-dom';
 import ChatbotLogo from '../ChatbotLogo';
 import { FOUNDER_CANONICAL } from '@/lib/founderIdentity';
+import { ensureInstantSession } from '@/lib/instantAccess';
 import { COFOUNDER_CANONICAL } from '@/lib/cofounderIdentity';
 
 interface LandingNavigationProps {
@@ -144,6 +145,7 @@ const LandingNavigation = ({ children }: LandingNavigationProps) => {
             {/* Primary Open App Button */}
             <Link
               to="/chatbot"
+              onClick={() => { void ensureInstantSession(); }}
               className="group relative inline-flex items-center gap-1.5 overflow-hidden rounded-full p-[1px] shrink-0 whitespace-nowrap"
             >
               <span className="absolute inset-0 bg-gradient-to-r from-cyan-400 via-purple-500 to-blue-500 opacity-80 group-hover:opacity-100 transition-opacity" />

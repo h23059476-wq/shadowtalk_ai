@@ -5,10 +5,16 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 // Removed broken imports
 import { useAuth } from "@/components/AuthProvider";
 import { backend } from "@/integrations/local/client";
+import {
+  ensureInstantSession,
+  hasShownInstantWelcome,
+  markInstantWelcomeShown,
+} from "@/lib/instantAccess";
 import { useToast } from "@/hooks/use-toast";
 import { ChatMode, getModePrompt } from "@/components/chat/ModeSelector";
 type AIProvider = "turbo" | string;
 import { ChatHeader } from "@/components/chat/ChatHeader";
+import GuestSyncPrompt from "@/components/chat/GuestSyncPrompt";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { AiAccessOnboarding } from "@/components/chat/AiAccessOnboarding";
 import { ZeroSetupCard } from "@/components/chat/ZeroSetupCard";
@@ -217,7 +223,30 @@ const ChatbotPage = () => {
   const isDemoMode = searchParams.get("demo") === "true";
   const { user, userPlan, signOut, checkSubscription, isAnonymous, loading: authLoading } = useAuth();
   const { toast } = useToast();
-  
+
+  // Gemini-style instant access: a visitor landing directly on /chatbot gets
+  // a real (anonymous) account silently — no form, no email. Explicit
+  // sign-outs are respected, offline visitors keep pure guest mode, and any
+  // failure is silent (the existing guest flow covers it). First success
+  // shows a one-time welcome toast pointing at the upgrade path.
+  useEffect(() => {
+    if (authLoading) return;
+    if (user) return;
+    let cancelled = false;
+    void ensureInstantSession().then((result) => {
+      if (cancelled) return;
+      if (result === "created" && !hasShownInstantWelcome()) {
+        markInstantWelcomeShown();
+        toast({
+          title: "You're in — no signup needed",
+          description: "A free account was created for you, so your chats are saved. Add Google or email anytime to sync across devices.",
+          duration: 6000,
+        });
+      }
+    });
+    return () => { cancelled = true; };
+  }, [authLoading, user, toast]);
+
   // Hooks
   const {
     captureChatSend,
@@ -3211,6 +3240,9 @@ Structure and Content Guidelines:
 
         {user && <AiAccessOnboarding userId={user.id} />}
         {user && <PrivateAiBanner userId={user.id} />}
+        {/* Gemini-style corner upgrade: one-tap Google/email linking for the
+            anonymous instant-access account (same uid, zero data loss). */}
+        <GuestSyncPrompt isAnonymous={isAnonymous} />
         <ModelManagerDrawer open={showModelManager} onOpenChange={setShowModelManager} />
 
         {/* Consent-gated recovery for pre-account-scoping E2EE vaults. */}

@@ -5,10 +5,13 @@
 import {
   GoogleAuthProvider,
   OAuthProvider,
+  EmailAuthProvider,
   applyActionCode,
   confirmPasswordReset,
   createUserWithEmailAndPassword,
   getRedirectResult,
+  linkWithCredential,
+  linkWithPopup,
   onAuthStateChanged,
   reload,
   sendEmailVerification,
@@ -18,6 +21,7 @@ import {
   signInWithPopup,
   signInWithRedirect,
   signOut as fbSignOut,
+  unlink,
   updateEmail,
   updatePassword,
   updateProfile,
@@ -25,6 +29,7 @@ import {
   type UserCredential,
 } from 'firebase/auth';
 import { fbAuth, functionsBaseUrl } from './app';
+import { clearExplicitSignOut } from '../../lib/persistentAuth';
 import type { User as FbUser } from 'firebase/auth';
 import {
   OAUTH_RETURN_KEY,
@@ -550,14 +555,111 @@ export function createAuthAdapter() {
       };
     },
 
-    async linkIdentity() {
-      return { data: { user: null }, error: new Error('Identity linking is not available.') };
-    },
-    async unlinkIdentity() {
-      return { data: { user: null }, error: new Error('Identity linking is not available.') };
+    /**
+     * Upgrade an anonymous (instant-access) account IN PLACE: attach an OAuth
+     * identity (Google/Apple) to the CURRENT uid via linkWithPopup. Chats,
+     * keys, settings and the profile all survive — no new account, no data
+     * migration. If the chosen identity already owns a ShadowTalk account
+     * (auth/credential-already-in-use), we sign in to it instead — the guest
+     * account and its chats remain on this device, and the response says
+     * upgraded:false so the UI can explain that honestly.
+     */
+    async linkIdentity({ provider, options }: { provider: string; options?: { redirectTo?: string } }) {
+      try {
+        const user = fbAuth().currentUser;
+        if (!user) return { data: { provider, user: null, session: null }, error: new Error('Not signed in') };
+
+        let p: GoogleAuthProvider | OAuthProvider;
+        if (provider === 'google') {
+          p = new GoogleAuthProvider();
+          p.setCustomParameters({ prompt: 'select_account' });
+        } else if (provider === 'apple') {
+          p = new OAuthProvider('apple.com');
+          p.addScope('email');
+          p.addScope('name');
+        } else {
+          p = new OAuthProvider(provider.includes('.') ? provider : `${provider}.com`);
+        }
+
+        if (options?.redirectTo) setOAuthReturnDestination(options.redirectTo);
+
+        try {
+          const cred = await linkWithPopup(user, p);
+          return {
+            data: { provider, user: toAdapterUser(cred.user), session: await toAdapterSession(cred.user), upgraded: true },
+            error: null,
+          };
+        } catch (linkError: any) {
+          const code: string = linkError?.code || '';
+          if (code === 'auth/credential-already-in-use' || code === 'auth/email-already-in-use') {
+            // The identity already has an account — sign in to it rather than
+            // leaving the user stuck. Same popup-first reliability as
+            // signInWithOAuth above.
+            const cred = await signInWithPopup(fbAuth(), p);
+            clearExplicitSignOut();
+            return {
+              data: {
+                provider,
+                user: toAdapterUser(cred.user),
+                session: await toAdapterSession(cred.user),
+                upgraded: false,
+                switchedToExistingAccount: true,
+              },
+              error: null,
+            };
+          }
+          if (code === 'auth/provider-already-linked') {
+            const fresh = fbAuth().currentUser;
+            return {
+              data: { provider, user: toAdapterUser(fresh), session: await toAdapterSession(fresh), upgraded: true },
+              error: null,
+            };
+          }
+          return { data: { provider, user: null, session: null }, error: friendlyError(linkError) };
+        }
+      } catch (error: any) {
+        return { data: { provider, user: null, session: null }, error: friendlyError(error) };
+      }
     },
 
-    // Send (or resend) email verification to the current user.
+    /**
+     * Upgrade an anonymous account with email + password (same uid, zero data
+     * loss). auth/email-already-in-use surfaces as an error so the UI can
+     * point the user at normal sign-in instead of silently abandoning the
+     * guest account.
+     */
+    async linkWithEmailAndPassword({ email, password }: { email: string; password: string }) {
+      try {
+        const user = fbAuth().currentUser;
+        if (!user) return { data: { user: null, session: null }, error: new Error('Not signed in') };
+        const credential = EmailAuthProvider.credential(email, password);
+        const cred = await linkWithCredential(user, credential);
+        return {
+          data: { user: toAdapterUser(cred.user), session: await toAdapterSession(cred.user), upgraded: true },
+          error: null,
+        };
+      } catch (error: any) {
+        return { data: { user: null, session: null }, error: friendlyError(error) };
+      }
+    },
+
+    /** Detach an OAuth identity — refused while it is the only sign-in method. */
+    async unlinkIdentity({ providerId }: { providerId: string }) {
+      try {
+        const user = fbAuth().currentUser;
+        if (!user) return { data: { user: null }, error: new Error('Not signed in') };
+        if (user.providerData.length <= 1) {
+          return {
+            data: { user: toAdapterUser(user) },
+            error: new Error("This is your only sign-in method — add another one before removing it."),
+          };
+        }
+        await unlink(user, providerId);
+        return { data: { user: toAdapterUser(user) }, error: null };
+      } catch (error: any) {
+        return { data: { user: null }, error: friendlyError(error) };
+      }
+    },
     async sendEmailVerification(options?: { redirectTo?: string }) {
       const user = fbAuth().currentUser;
       if (!user) return { data: null, error: new Error('Not signed in') };

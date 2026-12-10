@@ -104,7 +104,7 @@ const AuthPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, isAnonymous } = useAuth();
 
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
@@ -150,7 +150,10 @@ const AuthPage = () => {
   }, [searchParams]);
 
   useEffect(() => {
-    if (user && !oauthCompleting) {
+    // Signed-in PERMANENT accounts skip the auth page. Anonymous (instant-
+    // access) guests may stay: /auth doubles as their upgrade surface — the
+    // emerald banner + form link email/password to their existing uid.
+    if (user && !isAnonymous && !oauthCompleting) {
       // Hard redirect to the workspace — every sign-in path (password,
       // Google, Apple, fresh visit while signed in) lands on /chatbot.
       // A full page reload guarantees AuthProvider re-initializes from
@@ -158,7 +161,7 @@ const AuthPage = () => {
       // races with onAuthStateChanged and can bounce back to /auth.
       window.location.assign(getChatbotPath(searchParams));
     }
-  }, [user, oauthCompleting, searchParams]);
+  }, [user, isAnonymous, oauthCompleting, searchParams]);
 
   useEffect(() => {
     const oauthError = searchParams.get("error");
@@ -268,6 +271,33 @@ const AuthPage = () => {
     setLoading(true);
     try {
       if (mode === "login") {
+        // Guest upgrade path: an anonymous (instant-access) session links the
+        // email+password to the SAME uid — zero data loss, no new account.
+        if (isAnonymous) {
+          const { data, error } = await backend.auth.linkWithEmailAndPassword({
+            email: cleanEmail,
+            password: cleanPassword,
+          });
+          if (error) {
+            if ((error as any)?.code === "auth/email-already-in-use") {
+              toast({
+                title: "Email already has an account",
+                description: "Sign in with it instead — your guest chats stay saved on this device.",
+                variant: "destructive",
+              });
+              return;
+            }
+            throw error;
+          }
+          void data;
+          toast({
+            title: "Account upgraded",
+            description: "This email is now linked to your account — every chat and key stays with you.",
+          });
+          setLoading(false);
+          window.location.assign(getChatbotPath(searchParams));
+          return;
+        }
         const { error } = await backend.auth.signInWithPassword({
           email: cleanEmail,
           password: cleanPassword,
@@ -281,6 +311,33 @@ const AuthPage = () => {
         window.location.assign(getChatbotPath(searchParams));
         return;
       } else {
+        // Guest upgrade path (signup wording): link email+password to the
+        // current anonymous uid instead of minting a second account.
+        if (isAnonymous) {
+          const { data, error } = await backend.auth.linkWithEmailAndPassword({
+            email: cleanEmail,
+            password: cleanPassword,
+          });
+          if (error) {
+            if ((error as any)?.code === "auth/email-already-in-use") {
+              toast({
+                title: "Email already has an account",
+                description: "Sign in with it instead — your guest chats stay saved on this device.",
+                variant: "destructive",
+              });
+              return;
+            }
+            throw error;
+          }
+          void data;
+          toast({
+            title: "Account upgraded",
+            description: "Your guest account is now permanent — all chats, keys and settings stay.",
+          });
+          setLoading(false);
+          window.location.assign(getChatbotPath(searchParams));
+          return;
+        }
         const { data, error } = await backend.auth.signUp({
           email: cleanEmail,
           password: cleanPassword,
@@ -351,6 +408,41 @@ const AuthPage = () => {
     setLoading(true);
     setOauthProvider(provider);
     try {
+      // Guest upgrade path: LINK the Google/Apple identity to the current
+      // anonymous uid (same user_id, zero data loss) instead of creating a
+      // fresh account that would orphan the guest chats.
+      if (isAnonymous) {
+        const { data, error } = await backend.auth.linkIdentity({
+          provider,
+          options: { redirectTo: `${window.location.origin}${getChatbotPath(searchParams)}` },
+        });
+        if (error) throw error;
+        if (data?.user) {
+          clearExplicitSignOut();
+          const switched = (data as any).switchedToExistingAccount === true;
+          toast(
+            switched
+              ? {
+                  title: "Welcome back!",
+                  description: `Signed in to your existing ${provider === "google" ? "Google" : "Apple"} account. Your guest chats stay saved on this device.`,
+                }
+              : {
+                  title: "Account upgraded",
+                  description: `${provider === "google" ? "Google" : "Apple"} is now linked — every chat and key stays with you.`,
+                },
+          );
+          void playWelcomeVoice((data.user as any)?.email || "User");
+          window.location.assign(getChatbotPath(searchParams));
+          return;
+        }
+        // Linking has no redirect fallback (popup only) — say so plainly.
+        toast({
+          title: "Popup blocked",
+          description: "Allow popups for this site to link your account, or use email below.",
+          variant: "destructive",
+        });
+        return;
+      }
       const { data, error } = await backend.auth.signInWithOAuth({
         provider,
         options: {
@@ -619,6 +711,11 @@ const AuthPage = () => {
                   {authFlowNotice && (
                     <p className="mt-3 rounded-xl border border-cyan-400/20 bg-cyan-950/30 px-3 py-2 text-xs text-cyan-100" role="status" aria-live="polite">
                       {authFlowNotice}
+                    </p>
+                  )}
+                  {isAnonymous && (
+                    <p className="mt-3 rounded-xl border border-emerald-400/25 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-100" role="status">
+                      You're chatting with a free guest account. Adding your email or Google below keeps this account forever and syncs it across devices — nothing is lost.
                     </p>
                   )}
                 </div>

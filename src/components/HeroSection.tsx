@@ -9,6 +9,7 @@ import { formatTractionDaily, formatTractionUsers } from "@/lib/formatMetrics";
 import { StealthKillSwitch } from "@/components/StealthKillSwitch";
 import { useStealthKillSwitch } from "@/hooks/useStealthKillSwitch";
 import { trackShadowTalkEvent } from "@/lib/analyticsEventTracker";
+import { enterChatbotInstantly } from "@/lib/instantAccess";
 import FreeTierLimitsStrip from "@/components/growth/FreeTierLimitsStrip";
 import ProofOverHypeBar from "@/components/growth/ProofOverHypeBar";
 
@@ -78,7 +79,9 @@ const HeroSection = () => {
                 className="btn-glow btn-3d-primary text-base sm:text-lg px-6 sm:px-8 py-5 sm:py-6 group rounded-xl w-full sm:w-auto bg-gradient-to-r from-primary to-cyan-500 hover:from-primary/90 hover:to-cyan-500/90 border-0"
                 onClick={() => {
                   trackShadowTalkEvent("cta_clicked", { cta_name: "try_demo_no_signup" });
-                  navigate("/chatbot?demo=true");
+                  // 1-click instant access: silently creates the free account
+                  // (no form) on the way in — hero stays fast and indexable.
+                  enterChatbotInstantly(navigate, "/chatbot?demo=true");
                 }}
               >
                 <Zap className="mr-2 sm:mr-3 h-5 w-5 fill-current" />
@@ -91,7 +94,7 @@ const HeroSection = () => {
                 className="btn-3d-secondary text-base sm:text-lg px-6 sm:px-7 py-5 sm:py-6 border-primary/40 bg-card/40 hover:border-primary/60 hover:bg-card/60 rounded-xl w-full sm:w-auto gap-2 group"
                 onClick={() => {
                   trackShadowTalkEvent("cta_clicked", { cta_name: "connect_api_key_byok" });
-                  navigate("/chatbot?byok=true&view=settings");
+                  enterChatbotInstantly(navigate, "/chatbot?byok=true&view=settings");
                 }}
               >
                 <Key className="h-5 w-5 text-primary group-hover:scale-110 transition-transform" />
@@ -145,7 +148,7 @@ const HeroSection = () => {
                 className="btn-3d-tertiary text-sm sm:text-base px-5 sm:px-6 py-4 sm:py-5 border-border/60 bg-card/40 hover:border-primary/40 hover:bg-card/60 rounded-xl w-full sm:w-auto gap-2 group"
                 onClick={() => {
                   trackShadowTalkEvent("cta_clicked", { cta_name: "run_first_agent" });
-                  navigate("/chatbot?demo=true");
+                  enterChatbotInstantly(navigate, "/chatbot?demo=true");
                 }}
               >
                 <Zap className="h-4 w-4" />
