@@ -6,7 +6,7 @@
  * proxies OpenRouter with `stream: true` and yields text via `onDelta`.
  */
 
-import { fbAuth, functionsBaseUrl } from "@/integrations/firebase/app";
+import { fbAuth, aiGatewayBaseUrl } from "@/integrations/firebase/app";
 import { getByokConfig, streamByokChat } from "@/lib/byok";
 import { getCachedAiAccessMode, getPreferLocal } from "@/lib/aiAccessMode";
 import { NetworkTimeoutError, isOffline, withNetworkTimeout } from "@/lib/offlineGuards";
@@ -82,11 +82,14 @@ export interface CloudChatResult {
 }
 
 export function isCloudChatConfigured(): boolean {
-  return Boolean(functionsBaseUrl);
+  // The AI gateway host (VITE_AI_GATEWAY_URL → VITE_FIREBASE_FUNCTIONS_URL →
+  // worker default). The worker keeps its documented 404 on /chat, so a live
+  // Functions URL must be set in the deployment env for shared chat to work.
+  return Boolean(aiGatewayBaseUrl);
 }
 
 function getFunctionsUrl(): string {
-  return `${functionsBaseUrl}/chat`;
+  return `${aiGatewayBaseUrl}/chat`;
 }
 
 // ── Private-by-default hybrid routing ────────────────────────────────────

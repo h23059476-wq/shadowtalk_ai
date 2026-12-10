@@ -12,7 +12,7 @@ vi.mock("@/lib/aiAccessMode", () => ({
 
 vi.mock("@/integrations/firebase/app", () => ({
   fbAuth: () => ({ currentUser: { uid: "user-123" } }),
-  functionsBaseUrl: "https://functions.test",
+  aiGatewayBaseUrl: "https://functions.test", functionsBaseUrl: "https://functions.test",
 }));
 
 import { resolveTurboKey } from "@/lib/turbo/turboProviders";

@@ -30,6 +30,8 @@ import {
 } from 'firebase/auth';
 import { fbAuth, functionsBaseUrl } from './app';
 import { clearExplicitSignOut } from '../../lib/persistentAuth';
+import { trackEvent } from '@/lib/ga4';
+import { carryGuestDataToAccount } from '@/lib/accountHandoff';
 import type { User as FbUser } from 'firebase/auth';
 import {
   OAUTH_RETURN_KEY,
@@ -585,6 +587,8 @@ export function createAuthAdapter() {
 
         try {
           const cred = await linkWithPopup(user, p);
+          // GA4 (privacy-safe: provider enum only) — anonymous → permanent upgrade.
+          trackEvent('account_linked', { method: provider === 'google' ? 'google' : provider.split('.')[0].toLowerCase() });
           return {
             data: { provider, user: toAdapterUser(cred.user), session: await toAdapterSession(cred.user), upgraded: true },
             error: null,
@@ -595,8 +599,15 @@ export function createAuthAdapter() {
             // The identity already has an account — sign in to it rather than
             // leaving the user stuck. Same popup-first reliability as
             // signInWithOAuth above.
+            const guestUid = user.uid;
             const cred = await signInWithPopup(fbAuth(), p);
             clearExplicitSignOut();
+            // The uid changed (guest → existing account). Carry the guest's
+            // device-local data (BYOK keys, RAG index) across the switch —
+            // best-effort, never blocks the sign-in. Firestore guest chats
+            // stay under the guest uid (owner-only rules) — UI copy is honest
+            // about that.
+            void carryGuestDataToAccount(guestUid, cred.user.uid).catch(() => null);
             return {
               data: {
                 provider,
@@ -634,6 +645,8 @@ export function createAuthAdapter() {
         if (!user) return { data: { user: null, session: null }, error: new Error('Not signed in') };
         const credential = EmailAuthProvider.credential(email, password);
         const cred = await linkWithCredential(user, credential);
+        // GA4 (privacy-safe: no params) — anonymous → email upgrade.
+        trackEvent('account_linked', { method: 'email' });
         return {
           data: { user: toAdapterUser(cred.user), session: await toAdapterSession(cred.user), upgraded: true },
           error: null,

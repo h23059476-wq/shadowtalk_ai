@@ -18,6 +18,12 @@ vi.mock("./app", () => ({
     return sdk.functionsBaseUrl;
   },
 }));
+// The adapter now emits GA4 funnel events and carries guest data across the
+// credential-already-in-use switch — both are no-ops in this suite.
+vi.mock("@/lib/ga4", () => ({ trackEvent: vi.fn() }));
+vi.mock("@/lib/accountHandoff", () => ({
+  carryGuestDataToAccount: vi.fn(async () => ({ keysCarried: 0, ragDocsReassigned: 0 })),
+}));
 vi.mock("firebase/auth", () => ({
   GoogleAuthProvider: class {
     setCustomParameters = vi.fn();

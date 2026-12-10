@@ -3,7 +3,11 @@ import { DEFAULT_LOCAL_MODEL, getLocalModelDefinition, pickLocalModelForDevice, 
 import { CloudChatMessage, CloudChatOptions, CloudChatResult, LOCAL_OUTPUT_TOKEN_RESERVE } from "@/lib/cloudChat";
 import { withNetworkTimeout } from "@/lib/offlineGuards";
 import { DeviceCapability } from "@/offline/DeviceCapability";
+import { trackEvent } from "@/lib/ga4";
 import { buildMirrorAppConfig, isBuiltInMirroredModelId, isMirrorEligibleError } from "@/offline/modelMirror";
+
+/** Models that already fired the GA4 ready event this page load (dedupe). */
+const ga4ReadyEmitted = new Set<string>();
 
 /**
  * Batch 4 — LocalInferenceEngine state machine.
@@ -322,6 +326,15 @@ export class LocalInferenceEngine {
   private setState(next: LocalEngineState) {
     if (this.state === next) return;
     this.state = next;
+    if (next === "ready" && this.currentModelId) {
+      // GA4 (privacy-safe: model id enum only) — on-device model reached the
+      // ready state. Once per model per page load (recovery ladders re-emit
+      // ready after watchdog resets, which would otherwise double-count).
+      if (!ga4ReadyEmitted.has(this.currentModelId)) {
+        ga4ReadyEmitted.add(this.currentModelId);
+        trackEvent("webgpu_model_loaded", { model_id: this.currentModelId });
+      }
+    }
     this.listeners.forEach((l) => l(next));
   }
 

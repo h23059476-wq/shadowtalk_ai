@@ -11,7 +11,7 @@
  * decision between the two lives in imageGen.ts — never call this module
  * directly from components.
  */
-import { fbAuth, functionsBaseUrl } from "@/integrations/firebase/app";
+import { fbAuth, aiGatewayBaseUrl } from "@/integrations/firebase/app";
 import { getCachedAiAccessMode } from "@/lib/aiAccessMode";
 import { decodeImageResult } from "@/lib/cloudImage";
 
@@ -25,7 +25,7 @@ const MAX_SHARED_PROMPT_LENGTH = 4000;
  * only avoids doomed requests.
  */
 export function isSharedImageEligible(): boolean {
-  if (!functionsBaseUrl) return false;
+  if (!aiGatewayBaseUrl) return false;
   if (!fbAuth().currentUser) return false;
   return getCachedAiAccessMode() === "shared";
 }
@@ -51,7 +51,7 @@ export async function generateSharedImage(
 
   let response: Response;
   try {
-    response = await fetch(`${functionsBaseUrl}/generateImage`, {
+    response = await fetch(`${aiGatewayBaseUrl}/generateImage`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

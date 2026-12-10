@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Download, Upload, FileJson } from "lucide-react";
 import { useWorkspaceExport } from "@/hooks/useWorkspaceExport";
 import { toast } from "sonner";
+import { trackEvent } from "@/lib/ga4";
 
 /**
  * Workspace export / import buttons for the Settings page.
@@ -19,11 +20,15 @@ export function WorkspaceExportImport() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleExport = async () => {
+    // GA4 (privacy-safe: no params) — export/sync intent clicked.
+    trackEvent("sync_or_export_clicked");
     await exportWorkspace();
     if (!lastError) toast.success("Workspace exported. Save the .shadow file somewhere safe.");
   };
 
   const handleImportClick = () => {
+    // GA4 (privacy-safe: no params) — restore intent clicked.
+    trackEvent("sync_or_export_clicked");
     fileInputRef.current?.click();
   };
 

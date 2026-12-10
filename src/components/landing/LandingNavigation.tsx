@@ -134,12 +134,14 @@ const LandingNavigation = ({ children }: LandingNavigationProps) => {
 
           {/* Action Group: Sign Up + Open App + Minimalist Glass Hamburger Button */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 whitespace-nowrap ml-auto">
-            {/* Sign Up Button */}
+            {/* Instant-start button — no signup wall: /chatbot is the product,
+                a free (anonymous) account is minted silently on the way in. */}
             <Link
-              to="/auth"
+              to="/chatbot"
+              onClick={() => { void ensureInstantSession(); }}
               className="liquid-nav__signup hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
-              <span className="whitespace-nowrap">Sign Up</span>
+              <span className="whitespace-nowrap">Start Free</span>
             </Link>
 
             {/* Primary Open App Button */}
@@ -494,13 +496,13 @@ const LandingNavigation = ({ children }: LandingNavigationProps) => {
 
               {/* xAI Style Bottom Pill Button & Sub-links */}
               <div className="px-6 sm:px-8 pb-8 pt-4 shrink-0 space-y-4">
-                {/* Sign Up Button — full-width, cyan accent */}
+                {/* Instant-start button — full-width, cyan accent (no /auth wall) */}
                 <Link
-                  to="/auth"
-                  onClick={closeDrawer}
+                  to="/chatbot"
+                  onClick={() => { void ensureInstantSession(); closeDrawer(); }}
                   className="w-full py-4 rounded-full border border-cyan-400/40 bg-cyan-400/10 text-cyan-300 font-semibold text-center text-sm sm:text-base hover:bg-cyan-400/20 hover:border-cyan-400/60 transition-colors block active:scale-[0.99]"
                 >
-                  Sign Up Free
+                  Start Free
                 </Link>
 
                 {/* Full-width Black & White Pill CTA Button */}

@@ -26,7 +26,8 @@
  */
 
 export const RAG_DB_NAME = "shadowtalk-rag";
-const DB_VERSION = 1;
+/** Exported so the account hand-off can open the DB with zero version skew. */
+export const DB_VERSION = 1;
 
 export interface RagDocumentRecord {
   id: string;

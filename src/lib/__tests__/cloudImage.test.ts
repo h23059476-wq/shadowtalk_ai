@@ -24,7 +24,7 @@ Object.defineProperty(globalThis, "localStorage", { value: localStorageMock });
 const authMock = vi.hoisted(() => ({ uid: "image-test-uid" }));
 vi.mock("@/integrations/firebase/app", () => ({
   fbAuth: () => ({ currentUser: { uid: authMock.uid } }),
-  functionsBaseUrl: "https://test.functions.example.com",
+  aiGatewayBaseUrl: "https://test.functions.example.com", functionsBaseUrl: "https://test.functions.example.com",
 }));
 
 const KEY = "shadowtalk.byok.v2.image-test-uid";

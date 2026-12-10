@@ -10,6 +10,8 @@ import {
   hasShownInstantWelcome,
   markInstantWelcomeShown,
 } from "@/lib/instantAccess";
+import { hasExplicitSignOut } from "@/lib/persistentAuth";
+import { trackEvent } from "@/lib/ga4";
 import { useToast } from "@/hooks/use-toast";
 import { ChatMode, getModePrompt } from "@/components/chat/ModeSelector";
 type AIProvider = "turbo" | string;
@@ -246,6 +248,21 @@ const ChatbotPage = () => {
     });
     return () => { cancelled = true; };
   }, [authLoading, user, toast]);
+
+  // GA4 activation funnel: /chatbot mounted. Privacy-safe — no params.
+  useEffect(() => {
+    trackEvent("chatbot_entered");
+  }, []);
+
+  // Freshest auth state for async flows: handleSendMessage freezes `user` at
+  // send time, but the silent anonymous sign-in below resolves AFTER the
+  // closure was created — this ref carries the hydrated value across.
+  const userRef = useRef(user);
+  const instantAuthRetriedRef = useRef(false);
+  useEffect(() => {
+    userRef.current = user;
+    if (user) instantAuthRetriedRef.current = false;
+  }, [user]);
 
   // Hooks
   const {
@@ -1197,11 +1214,17 @@ const ChatbotPage = () => {
       const results = await Promise.allSettled(
         files.map(async (file) => {
           try {
-            return await rag.ingestDocument(file, {
+            const ingested = await rag.ingestDocument(file, {
               userId: user.id,
               projectId: null,
               embedder,
             });
+            // GA4 (privacy-safe: extension enum only — never the filename).
+            const rawExt = file.name.includes(".") ? file.name.split(".").pop() : null;
+            const fileExt =
+              rawExt && /^[a-zA-Z0-9]{1,8}$/.test(rawExt) ? rawExt.toLowerCase() : "unknown";
+            trackEvent("rag_doc_uploaded", { file_ext: fileExt });
+            return ingested;
           } catch (error) {
             const message = error instanceof Error ? error.message : "Indexing failed.";
             toast({ title: `Could not index ${file.name}`, description: message, variant: "destructive" });
@@ -2106,6 +2129,13 @@ Structure and Content Guidelines:
     [],
   );
 
+  // Latest-handle ref: the silent anonymous sign-in re-entering the send flow
+  // must call the CURRENT render's handler (the old closure has user=null).
+  const sendLatestRef = useRef<((overrideText?: string) => Promise<void>) | null>(null);
+  useEffect(() => {
+    sendLatestRef.current = handleSendMessage;
+  });
+
   const handleSendMessage = async (overrideText?: string) => {
     const msgContent = (overrideText ?? message).trim();
     if ((!msgContent && !selectedFile) || isLoading) return;
@@ -2115,13 +2145,29 @@ Structure and Content Guidelines:
       return;
     }
     if (!user && !isDemoMode) {
-      toast({
-        title: "Sign in to use ShadowTalk AI",
-        description: "Your AI access choice and daily usage are tied to your account.",
-        variant: "destructive",
-      });
-      navigate(`/auth?q=${encodeURIComponent(msgContent)}`);
-      return;
+      // Zero-friction: instead of the old /auth redirect wall, silently
+      // mint/attach an anonymous account and re-enter this handler with the
+      // hydrated session. Explicit sign-outs, offline visitors and silent
+      // failures fall through to the in-memory guest path below (guest-*
+      // conversations) — nobody is redirected to /auth mid-flow.
+      const result = await ensureInstantSession();
+      if (result === "created" || result === "already-signed-in") {
+        // AuthProvider hydrates via onAuthStateChanged; poll the ref briefly.
+        for (let i = 0; i < 20 && !userRef.current; i++) {
+          await new Promise((r) => setTimeout(r, 150));
+        }
+        if (userRef.current && !instantAuthRetriedRef.current) {
+          instantAuthRetriedRef.current = true;
+          return sendLatestRef.current?.(overrideText);
+        }
+      }
+      if (hasExplicitSignOut()) {
+        // Deliberate sign-out: stay in guest mode honestly, no silent re-login.
+        toast({
+          title: "Guest mode — chats stay on this device only",
+          description: "You signed out earlier, so this thread isn't saved. Sign in anytime to keep it.",
+        });
+      }
     }
     // Demo guests skip the sign-in gate above and the account-bound access
     // mode below: the demo gateway serves them directly, no quota bookkeeping.
@@ -2158,6 +2204,17 @@ Structure and Content Guidelines:
 
     recordFunnelEvent("first_send_attempt");
     markHasChatted();
+
+    // GA4 activation funnel: first message sent in this browser session
+    // (once per session; content is never tracked).
+    try {
+      if (!sessionStorage.getItem("shadowtalk_ga4_first_prompt_sent")) {
+        sessionStorage.setItem("shadowtalk_ga4_first_prompt_sent", "1");
+        trackEvent("first_prompt_sent");
+      }
+    } catch {
+      /* storage unavailable — skip */
+    }
 
     const userMessage: Message = {
       id: (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); })),

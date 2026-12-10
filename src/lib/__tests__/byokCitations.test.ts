@@ -14,7 +14,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("@/integrations/firebase/app", () => ({
   fbAuth: () => ({ currentUser: { uid: "user-1" } }),
-  functionsBaseUrl: "https://functions.test",
+  aiGatewayBaseUrl: "https://functions.test", functionsBaseUrl: "https://functions.test",
 }));
 
 import { streamByokChat, type ByokConfig } from "@/lib/byok";

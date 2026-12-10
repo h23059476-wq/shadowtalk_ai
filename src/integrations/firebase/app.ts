@@ -49,6 +49,24 @@ export const firebaseConfig = {
 export const functionsBaseUrl: string =
   env.VITE_FIREBASE_FUNCTIONS_URL || 'https://shadowtalk-email.z67061935.workers.dev';
 
+/**
+ * Base URL for the SHARED AI gateway only (POST /chat, POST /generateImage).
+ *
+ * The Cloudflare worker above serves the branded email endpoints but
+ * deliberately keeps the historic 404 contract on /chat — so shared chat and
+ * shared images need a live Firebase Cloud Functions host of their own.
+ *
+ * Resolution order: VITE_AI_GATEWAY_URL → VITE_FIREBASE_FUNCTIONS_URL → the
+ * worker default. Set VITE_AI_GATEWAY_URL in the deployment env (Vercel /
+ * Firebase Hosting) to e.g.
+ *   https://us-central1-shadowtalk-ai-7a513.cloudfunctions.net
+ * to enable shared chat + shared images WITHOUT moving the (working) email
+ * endpoints off the worker. Branded emails, contact forms and
+ * `backend.functions.invoke` keep using functionsBaseUrl.
+ */
+export const aiGatewayBaseUrl: string =
+  env.VITE_AI_GATEWAY_URL || env.VITE_FIREBASE_FUNCTIONS_URL || functionsBaseUrl;
+
 let _app: FirebaseApp | null = null;
 let _auth: Auth | null = null;
 let _db: Firestore | null = null;

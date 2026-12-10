@@ -40,7 +40,7 @@ vi.mock("@/integrations/firebase/app", () => ({
         }
       : null,
   }),
-  functionsBaseUrl: "https://test.functions.example.com",
+  aiGatewayBaseUrl: "https://test.functions.example.com", functionsBaseUrl: "https://test.functions.example.com",
 }));
 
 const localStorageMock = (() => {

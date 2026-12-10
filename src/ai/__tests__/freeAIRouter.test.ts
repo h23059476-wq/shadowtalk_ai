@@ -31,7 +31,7 @@ vi.stubGlobal("localStorage", lsMock);
 
 vi.mock("@/integrations/firebase/app", () => ({
   fbAuth: () => ({ currentUser: { uid: "uid-router-test" } }),
-  functionsBaseUrl: "https://test.functions.example.com",
+  aiGatewayBaseUrl: "https://test.functions.example.com", functionsBaseUrl: "https://test.functions.example.com",
 }));
 
 const byokMock = vi.hoisted(() => ({

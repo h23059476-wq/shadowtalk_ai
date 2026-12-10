@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
+import { trackEvent } from "@/lib/ga4";
 import { CapabilityProfileCard } from "./CapabilityProfileCard";
 import {
   BYOK_PROVIDERS, type ByokProvider, clearByokConfig, getByokConfig, saveByokConfig, streamByokChat,
@@ -110,6 +111,8 @@ export function SettingsByokCard() {
   const save = () => {
     if (!apiKey.trim()) return toast.error("Paste your API key first.");
     saveByokConfig(cfg());
+    // GA4 (privacy-safe: provider enum only — never the key).
+    trackEvent("byok_connected", { provider });
     setSaved(true);
     toast.success("Your API key is saved on this device.");
   };

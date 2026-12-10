@@ -1,6 +1,7 @@
 import { useCallback, useState, useEffect, useRef } from "react";
 import { backend } from "@/integrations/local/client";
 import { useToast } from "@/hooks/use-toast";
+import { trackEvent } from "@/lib/ga4";
 import type { useE2EE } from "@/hooks/useE2EE";
 import {
   isChatAnonymousUiActive,
@@ -142,6 +143,8 @@ export function useChatPrivateMode(e2ee: E2EEApi) {
         setChatAnonymousUiActive(true);
         setActive(true);
         setAnonymousUi(true);
+        // GA4 (privacy-safe: no params) — E2EE session engaged.
+        trackEvent("private_mode_enabled");
 
         if (options.conversationId && !options.isGuest) {
           // forceActive: the `active` state closure is still false in this

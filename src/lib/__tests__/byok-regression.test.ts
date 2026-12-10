@@ -40,7 +40,7 @@ vi.mock("@/integrations/firebase/app", () => ({
       getIdToken: () => Promise.resolve("test-id-token"),
     },
   }),
-  functionsBaseUrl: "https://test.functions.example.com",
+  aiGatewayBaseUrl: "https://test.functions.example.com", functionsBaseUrl: "https://test.functions.example.com",
 }));
 
 // Tier 3 (ZeroGPU) sits between BYOK and the shared pool in the imageGen

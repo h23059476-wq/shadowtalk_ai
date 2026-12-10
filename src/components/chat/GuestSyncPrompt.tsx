@@ -3,6 +3,7 @@ import { CloudUpload, Mail, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { backend } from "@/integrations/local/client";
 import { useToast } from "@/hooks/use-toast";
+import { trackEvent } from "@/lib/ga4";
 
 /**
  * Floating guest-upgrade pill — the "One Tap in the corner".
@@ -56,6 +57,8 @@ export default function GuestSyncPrompt({ isAnonymous }: { isAnonymous: boolean 
 
   const linkGoogle = async () => {
     setLinking(true);
+    // GA4 (privacy-safe: no params) — sync intent clicked.
+    trackEvent("sync_or_export_clicked");
     try {
       const { data, error } = await backend.auth.linkIdentity({ provider: "google" });
       if (error) throw error;
@@ -112,7 +115,11 @@ export default function GuestSyncPrompt({ isAnonymous }: { isAnonymous: boolean 
       </button>
       <button
         type="button"
-        onClick={() => navigate("/auth?flow=upgrade")}
+        onClick={() => {
+          // GA4 (privacy-safe: no params) — email-link intent clicked.
+          trackEvent("sync_or_export_clicked");
+          navigate("/auth?flow=upgrade");
+        }}
         aria-label="Link with email instead"
         className="rounded-full p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"
         title="Link with email"

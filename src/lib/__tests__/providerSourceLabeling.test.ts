@@ -77,7 +77,7 @@ describe("provider-source labeling — source contract", () => {
 
 vi.mock("@/integrations/firebase/app", () => ({
   fbAuth: () => ({ currentUser: { getIdToken: async () => "id-token" } }),
-  functionsBaseUrl: "https://functions.test",
+  aiGatewayBaseUrl: "https://functions.test", functionsBaseUrl: "https://functions.test",
 }));
 
 vi.mock("@/lib/aiAccessMode", () => ({
