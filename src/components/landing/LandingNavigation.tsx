@@ -19,6 +19,7 @@ import { Link } from 'react-router-dom';
 import ChatbotLogo from '../ChatbotLogo';
 import { FOUNDER_CANONICAL } from '@/lib/founderIdentity';
 import { ensureInstantSession } from '@/lib/instantAccess';
+import { trackShadowTalkEvent } from '@/lib/analyticsEventTracker';
 import { COFOUNDER_CANONICAL } from '@/lib/cofounderIdentity';
 
 interface LandingNavigationProps {
@@ -138,7 +139,10 @@ const LandingNavigation = ({ children }: LandingNavigationProps) => {
                 a free (anonymous) account is minted silently on the way in. */}
             <Link
               to="/chatbot"
-              onClick={() => { void ensureInstantSession(); }}
+              onClick={() => {
+                trackShadowTalkEvent("cta_clicked", { cta_name: "landing_nav_start_free" });
+                void ensureInstantSession();
+              }}
               className="liquid-nav__signup hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <span className="whitespace-nowrap">Start Free</span>
@@ -147,7 +151,10 @@ const LandingNavigation = ({ children }: LandingNavigationProps) => {
             {/* Primary Open App Button */}
             <Link
               to="/chatbot"
-              onClick={() => { void ensureInstantSession(); }}
+              onClick={() => {
+                trackShadowTalkEvent("cta_clicked", { cta_name: "landing_nav_open_app" });
+                void ensureInstantSession();
+              }}
               className="group relative inline-flex items-center gap-1.5 overflow-hidden rounded-full p-[1px] shrink-0 whitespace-nowrap"
             >
               <span className="absolute inset-0 bg-gradient-to-r from-cyan-400 via-purple-500 to-blue-500 opacity-80 group-hover:opacity-100 transition-opacity" />
@@ -259,7 +266,11 @@ const LandingNavigation = ({ children }: LandingNavigationProps) => {
                         >
                           <Link
                             to="/chatbot"
-                            onClick={closeDrawer}
+                            onClick={() => {
+                              trackShadowTalkEvent("cta_clicked", { cta_name: "landing_drawer_chatbot" });
+                              void ensureInstantSession();
+                              closeDrawer();
+                            }}
                             className="block text-neutral-300 hover:text-white transition-colors"
                           >
                             <p className="font-medium text-white">Autonomous Chatbot</p>

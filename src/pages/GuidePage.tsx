@@ -5,6 +5,8 @@ import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import SEOHead from "@/components/SEOHead";
+import { trackShadowTalkEvent } from "@/lib/analyticsEventTracker";
+import { ensureInstantSession } from "@/lib/instantAccess";
 import {
   PAGE_SEO,
   getWebPageSchema,
@@ -28,6 +30,21 @@ const GuidePage = ({ guide }: { guide: string }) => {
   const g = SEO_GUIDES[guide];
   if (!g) return null;
   const meta = PAGE_SEO[g.slug];
+
+  /**
+   * Zero /auth wall: the primary CTA enters the product directly at
+   * /chatbot (same contract as LandingNavigation) — a free anonymous
+   * account is minted silently on the way in, navigation is never blocked
+   * on the network, and the funnel event fires before the route change.
+   * The slug is normalized to snake_case so dashboard funnels stay tidy
+   * (e.g. "guide_offline_ai_chat").
+   */
+  const handlePrimaryCta = () => {
+    trackShadowTalkEvent("cta_clicked", {
+      cta_name: `guide_${guide.replace(/-/g, "_")}`,
+    });
+    void ensureInstantSession();
+  };
 
   const structuredData = [
     getWebPageSchema({ title: meta.title, description: meta.description, url: meta.canonical }),
@@ -181,10 +198,10 @@ const GuidePage = ({ guide }: { guide: string }) => {
               Works offline. Syncs when you're back. Your keys, your models, your chats.
             </p>
             <Button size="lg" asChild className="btn-glow rounded-xl px-6 py-5 text-sm sm:text-base bg-gradient-to-r from-primary to-cyan-500 hover:from-primary/90 hover:to-cyan-500/90 border-0">
-              <a href="/chatbot">
+              <Link to="/chatbot" onClick={handlePrimaryCta}>
                 {g.ctaLabel}
                 <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
-              </a>
+              </Link>
             </Button>
           </section>
         </div>

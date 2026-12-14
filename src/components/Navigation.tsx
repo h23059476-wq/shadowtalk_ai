@@ -25,6 +25,8 @@ import LandingStagger from "@/components/landing/LandingStagger";
 import LandingAnimate from "@/components/landing/LandingAnimate";
 import { ReferralModal } from "@/components/growth/ReferralModal";
 import { Gift } from "lucide-react";
+import { ensureInstantSession } from "@/lib/instantAccess";
+import { trackShadowTalkEvent } from "@/lib/analyticsEventTracker";
 
 type NavigationProps = {
   /** Enable entrance + hover motion on the marketing home page */
@@ -41,6 +43,20 @@ const Navigation = ({ landingAnimated = false }: NavigationProps) => {
   const { open: openCommandPalette } = useContext(CommandPaletteContext);
   const { t } = useTranslation();
   const { user } = useAuth();
+
+  /**
+   * Zero /auth wall: every navigation CTA lands directly in the product at
+   * /chatbot — signed-in users go straight in, signed-out visitors get a
+   * silent anonymous session minted on the way in (never blocks navigation
+   * on the network; explicit sign-out / offline fall back to in-product
+   * guest mode with its own sign-in prompts). Same contract as
+   * LandingNavigation. The funnel event fires before the route change.
+   */
+  const enterApp = (ctaName: string) => {
+    trackShadowTalkEvent("cta_clicked", { cta_name: ctaName });
+    void ensureInstantSession();
+    navigate("/chatbot");
+  };
   const landingMotion = useLandingMotionContext();
   const animate = landingAnimated || landingMotion.isLandingPage;
   const { hoverLift, variants, viewport, profile } = landingMotion;
@@ -254,7 +270,7 @@ const Navigation = ({ landingAnimated = false }: NavigationProps) => {
                   variant="outline"
                   size="sm"
                   className="border-border/60 hover:border-primary/40 hover:bg-muted/30 transition-all duration-200"
-                  onClick={() => navigate("/auth")}
+                  onClick={() => enterApp("nav_login_instant")}
                 >
                   {t("nav.login")}
                 </Button>
@@ -262,7 +278,7 @@ const Navigation = ({ landingAnimated = false }: NavigationProps) => {
             </LandingAnimate>
             <LandingAnimate preset="pop" inView={false} as="div">
               <motion.div whileHover={animate ? hoverLift : undefined} whileTap={{ scale: 0.97 }}>
-                <Button size="sm" className="btn-glow" onClick={() => navigate("/chatbot")}>
+                <Button size="sm" className="btn-glow" onClick={() => enterApp("nav_try_free")}>
                   {t("nav.tryFree")}
                 </Button>
               </motion.div>
@@ -368,7 +384,7 @@ const Navigation = ({ landingAnimated = false }: NavigationProps) => {
                   size="sm"
                   className="mx-3"
                   onClick={() => {
-                    navigate('/auth');
+                    enterApp("nav_login_instant");
                     setIsMenuOpen(false);
                   }}
                 >
@@ -378,7 +394,7 @@ const Navigation = ({ landingAnimated = false }: NavigationProps) => {
                   size="sm"
                   className="btn-glow mx-3"
                   onClick={() => {
-                    navigate('/chatbot');
+                    enterApp("nav_try_free");
                     setIsMenuOpen(false);
                   }}
                 >

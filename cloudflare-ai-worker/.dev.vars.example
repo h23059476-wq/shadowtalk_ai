@@ -1,0 +1,7 @@
+# Local dev secrets for `wrangler dev` (cp .dev.vars.example .dev.vars).
+# Never commit the real .dev.vars.
+OPENROUTER_API_KEY=sk-or-v1-your-primary-key
+OPENROUTER_API_KEY_2=
+OPENROUTER_API_KEY_3=
+OPENROUTER_API_KEY_4=
+OPENROUTER_API_KEY_5=

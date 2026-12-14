@@ -1,0 +1,31 @@
+name = "shadowtalk-ai-gateway"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+workers_dev = true
+
+# ── Vars (plain config — safe to commit) ─────────────────────────────────
+[vars]
+FIREBASE_PROJECT_ID = "shadowtalk-ai-7a513"
+OPENROUTER_CHAT_MODEL = "openrouter/free"
+OPENROUTER_IMAGE_MODEL = "google/gemini-2.5-flash-image"
+APP_HTTP_REFERER = "https://www.shadowtalk-ai.com"
+APP_TITLE = "ShadowTalk AI"
+DAILY_AI_LIMIT = "100"
+
+# ── Secrets (set once per deployment, never committed) ───────────────────
+#   wrangler secret put OPENROUTER_API_KEY      # primary
+#   wrangler secret put OPENROUTER_API_KEY_2    # optional additional keys
+#   wrangler secret put OPENROUTER_API_KEY_3
+#   wrangler secret put OPENROUTER_API_KEY_4
+#   wrangler secret put OPENROUTER_API_KEY_5
+
+# ── Optional best-effort daily quota (see src/quota.ts) ──────────────────
+# Create the namespace first:
+#   wrangler kv namespace create QUOTA_KV
+# Then uncomment and paste the printed id, and re-run `wrangler deploy`.
+# Without this binding the worker serves requests without a server-side
+# daily cap (client-side limits + the Firebase Functions path still enforce
+# quotas for strict deployments).
+# [[kv_namespaces]]
+# binding = "QUOTA_KV"
+# id = "<paste-namespace-id>"
