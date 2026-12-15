@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { fbAuth } from "@/integrations/firebase/app";
 
 /**
  * Workspace export / import — bundles the user's local workspace state
@@ -10,9 +11,9 @@ import { useCallback, useState } from "react";
  *     "schema": "shadowtalk.workspace.v1",
  *     "exportedAt": "2026-10-27T10:00:00.000Z",
  *     "version": 1,
- *     "chats": [...],         // chat history from IndexedDB
+ *     "chats": [...],         // chat history (currently always [] — chats live in Firestore, not IndexedDB)
  *     "templates": [...],     // custom prompt templates
- *     "ragIndexes": [...],    // local RAG vector indexes
+ *     "ragIndexes": [...],    // local RAG vector indexes (restored on import)
  *     "byokConfig": {...},    // BYOK config (provider + model, NO apiKey)
  *     "stats": {...}          // cumulative spend etc.
  *   }
@@ -138,6 +139,98 @@ function collectStats(): { totalSpendUsd: number; requestCount: number } {
   return { totalSpendUsd: 0, requestCount: 0 };
 }
 
+/**
+ * Restore exported RAG knowledge (documents + chunks) into the
+ * `shadowtalk-rag` database, re-stamping every record's user_id to the
+ * importing user (records are uid-scoped by design — knowledge must answer
+ * for THEM, not for the exporting device's uid). The `meta` store is runtime
+ * state, not knowledge — it is deliberately not restored.
+ *
+ * Best-effort: storage unavailability or schema surprises degrade to 0,
+ * never throw (import must not fail half-way).
+ */
+async function restoreRagIndexes(dumps: unknown[], currentUid: string | null): Promise<number> {
+  if (typeof indexedDB === "undefined" || !Array.isArray(dumps)) return 0;
+  const records: Array<{ store: "documents" | "chunks"; record: Record<string, unknown> }> = [];
+  for (const dump of dumps) {
+    if (!dump || typeof dump !== "object") continue;
+    const vectors = (dump as { vectors?: unknown }).vectors;
+    if (!Array.isArray(vectors)) continue;
+    for (const rec of vectors) {
+      if (!rec || typeof rec !== "object") continue;
+      const record = { ...(rec as Record<string, unknown>) };
+      if (typeof record.user_id === "string" && currentUid) record.user_id = currentUid;
+      if (record.id && "document_id" in record && Array.isArray(record.embedding)) {
+        records.push({ store: "chunks", record });
+      } else if (record.id && typeof record.contentHash === "string") {
+        records.push({ store: "documents", record });
+      }
+    }
+  }
+  if (records.length === 0) return 0;
+
+  return new Promise((resolve) => {
+    let opened = false;
+    try {
+      const req = indexedDB.open("shadowtalk-rag");
+      req.onupgradeneeded = () => {
+        // Mirror vectorStore.ts's schema exactly so a fresh device gets the
+        // same stores/indexes (same DB_VERSION policy — open without a
+        // version never upgrades an existing DB).
+        const db = req.result;
+        if (!db.objectStoreNames.contains("documents")) {
+          const d = db.createObjectStore("documents", { keyPath: "id" });
+          d.createIndex("user_id", "user_id");
+          d.createIndex("user_project", ["user_id", "project_id"]);
+        }
+        if (!db.objectStoreNames.contains("chunks")) {
+          const c = db.createObjectStore("chunks", { keyPath: "id" });
+          c.createIndex("user_id", "user_id");
+          c.createIndex("document_id", "document_id");
+          c.createIndex("user_project", ["user_id", "project_id"]);
+        }
+        if (!db.objectStoreNames.contains("meta")) {
+          db.createObjectStore("meta", { keyPath: "key" });
+        }
+      };
+      req.onsuccess = () => {
+        opened = true;
+        const db = req.result;
+        let restored = 0;
+        try {
+          const tx = db.transaction(["documents", "chunks"], "readwrite");
+          const stores = {
+            documents: tx.objectStore("documents"),
+            chunks: tx.objectStore("chunks"),
+          };
+          for (const entry of records) {
+            try {
+              stores[entry.store].put(entry.record);
+              restored += 1;
+            } catch {
+              /* skip this record */
+            }
+          }
+          const finish = () => {
+            db.close();
+            resolve(restored);
+          };
+          tx.oncomplete = finish;
+          tx.onabort = finish;
+          tx.onerror = finish;
+        } catch {
+          db.close();
+          resolve(0);
+        }
+      };
+      req.onerror = () => resolve(0);
+      req.onblocked = () => resolve(0);
+    } catch {
+      if (!opened) resolve(0);
+    }
+  });
+}
+
 export interface UseWorkspaceExportState {
   exporting: boolean;
   importing: boolean;
@@ -232,14 +325,29 @@ export function useWorkspaceExport(): UseWorkspaceExportState {
         }
       }
 
-      // Note: chats and RAG indexes require IndexedDB writes which are
-      // async and store-specific. For v1 we surface them via a custom
-      // event so the host app can decide whether to restore them.
-      window.dispatchEvent(
-        new CustomEvent("shadowtalk:workspace-imported", {
-          detail: { archive },
-        }),
-      );
+      // Restore the local RAG knowledge base. Previously the import ONLY
+      // dispatched a `shadowtalk:workspace-imported` event — and nothing in
+      // the app listened to it, so every exported RAG index was silently
+      // dropped and the export/import round-trip lost its main payload.
+      if (Array.isArray(archive.ragIndexes)) {
+        const restored = await restoreRagIndexes(
+          archive.ragIndexes,
+          fbAuth().currentUser?.uid ?? null,
+        );
+        if (restored > 0) {
+          // Notify in-app listeners (e.g. the knowledge panel) that the
+          // local index changed underneath them.
+          window.dispatchEvent(
+            new CustomEvent("shadowtalk:workspace-imported", {
+              detail: { archive, restoredRagRecords: restored },
+            }),
+          );
+        }
+      }
+
+      // Note: chats live in Firestore (owner-only security rules) — they are
+      // neither exported nor imported client-side; the archive keeps the
+      // `chats` field for schema stability and it is always [].
     } catch (e) {
       setLastError(e instanceof Error ? e.message : "Import failed");
     } finally {

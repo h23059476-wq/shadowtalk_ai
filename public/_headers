@@ -1,5 +1,21 @@
-# Cloudflare Pages / Netlify — cross-origin isolation for WebContainer (Computer Mode)
+# Cloudflare Pages — response headers.
+#
+# COOP is `same-origin-allow-popups` site-wide: strict `same-origin` puts
+# cross-origin popups (the Firebase auth handler page used by
+# signInWithPopup) into a separate browsing context group with
+# window.opener === null, so the OAuth credential postMessage never reaches
+# the app and Google sign-in hangs forever. `same-origin-allow-popups` keeps
+# the opener relationship while retaining the same protection.
+# COEP stays `credentialless` site-wide (needed by the isolated /computer
+# routes; it does not affect popups).
 /*
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Cross-Origin-Embedder-Policy: credentialless
+
+# Computer Mode — WebContainer requires full cross-origin isolation, which
+# only COOP `same-origin` provides. Kept strict on exactly the routes that
+# boot the sandbox (the SPA route + its helper frame).
+/computer
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless
 
@@ -22,8 +38,6 @@
   Cache-Control: no-cache
 
 /assets/*
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: credentialless
   Cross-Origin-Resource-Policy: same-origin
   Cache-Control: public, max-age=31536000, immutable
 

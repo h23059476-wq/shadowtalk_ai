@@ -39,9 +39,9 @@ export const firebaseConfig = {
  * `scripts/deploy_cf_worker.py` (https://shadowtalk-email.z67061935.workers.dev).
  * The previous default — the Firebase Cloud Functions URL — died in
  * production (every cloudfunctions.net endpoint returned 404; the CI deploy
- * step could no longer ship functions), so the worker took over the branded
- * email endpoints and deliberately keeps the historic 404 contract on /chat
- * so nothing silently changes shape.
+ * step could no longer ship functions). The worker serves the branded email
+ * endpoints AND (verified live 2026-12) the Firebase-auth-gated /chat +
+ * /generateImage shared-AI routes, so it doubles as the shared AI gateway.
  *
  * Override with VITE_FIREBASE_FUNCTIONS_URL (e.g. to move back to Firebase
  * Cloud Functions or to a custom domain in front of the worker).
@@ -52,17 +52,13 @@ export const functionsBaseUrl: string =
 /**
  * Base URL for the SHARED AI gateway only (POST /chat, POST /generateImage).
  *
- * The Cloudflare worker above serves the branded email endpoints but
- * deliberately keeps the historic 404 contract on /chat — so shared chat and
- * shared images need a live Firebase Cloud Functions host of their own.
- *
  * Resolution order: VITE_AI_GATEWAY_URL → VITE_FIREBASE_FUNCTIONS_URL → the
- * worker default. Set VITE_AI_GATEWAY_URL in the deployment env (Vercel /
- * Firebase Hosting) to e.g.
- *   https://us-central1-shadowtalk-ai-7a513.cloudfunctions.net
- * to enable shared chat + shared images WITHOUT moving the (working) email
- * endpoints off the worker. Branded emails, contact forms and
- * `backend.functions.invoke` keep using functionsBaseUrl.
+ * worker default. The default worker serves the shared-AI routes itself
+ * (verified live), so shared chat + images work out of the box; set
+ * VITE_AI_GATEWAY_URL in the deployment env to route them through a
+ * dedicated gateway (e.g. the cloudflare-ai-worker/ deployment) or a
+ * custom domain. Branded emails, contact forms and `backend.functions.invoke`
+ * keep using functionsBaseUrl.
  */
 export const aiGatewayBaseUrl: string =
   env.VITE_AI_GATEWAY_URL || env.VITE_FIREBASE_FUNCTIONS_URL || functionsBaseUrl;

@@ -8,10 +8,10 @@ import { trackEvent } from "@/lib/ga4";
 /**
  * Workspace export / import buttons for the Settings page.
  *
- * Export: bundles chats + templates + RAG vectors + BYOK config (NO key)
+ * Export: bundles templates + RAG vectors + BYOK config (NO key) + stats
  * into a .shadow JSON file the user can sync across machines.
- * Import: restores the archive (templates + stats merged; chats/RAG
- * surface via the shadowtalk:workspace-imported event).
+ * Import: restores the archive (templates + stats merged; RAG knowledge
+ * re-stamped to the current uid and written back to shadowtalk-rag).
  */
 
 export function WorkspaceExportImport() {
@@ -36,7 +36,7 @@ export function WorkspaceExportImport() {
     const file = e.target.files?.[0];
     if (!file) return;
     await importWorkspace(file);
-    if (!lastError) toast.success(`Imported ${file.name}. Templates + stats restored.`);
+    if (!lastError) toast.success(`Imported ${file.name}. Templates, stats and local knowledge restored.`);
     // Reset the input so the same file can be re-selected
     e.target.value = "";
   };

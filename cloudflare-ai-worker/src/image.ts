@@ -138,12 +138,12 @@ export async function handleGenerateImage(
     }
 
     return new Response(JSON.stringify({ data: [{ b64_json: imageUrl }] }), {
-      headers: withCors({ "Content-Type": "application/json" }, origin),
+      headers: withCors({ "Content-Type": "application/json" }, origin, env),
     });
   } catch (error) {
     if (reserved) {
       await releaseDailyRequest(env.QUOTA_KV, user.uid).catch(() => {});
     }
-    return errorResponse(error, origin);
+    return errorResponse(error, origin, env);
   }
 }

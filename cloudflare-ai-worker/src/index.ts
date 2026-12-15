@@ -20,10 +20,10 @@ import { handleChat } from "./chat";
 import { handleGenerateImage } from "./image";
 import { errorResponse, withCors, type Env } from "./types";
 
-const json = (payload: unknown, status: number, origin: string | null): Response =>
+const json = (payload: unknown, status: number, origin: string | null, env: Env): Response =>
   new Response(JSON.stringify(payload), {
     status,
-    headers: withCors({ "Content-Type": "application/json" }, origin),
+    headers: withCors({ "Content-Type": "application/json" }, origin, env),
   });
 
 export default {
@@ -35,7 +35,7 @@ export default {
     if (request.method === "OPTIONS") {
       return new Response(null, {
         status: 204,
-        headers: withCors({}, origin),
+        headers: withCors({}, origin, env),
       });
     }
 
@@ -54,12 +54,13 @@ export default {
           },
           200,
           origin,
+          env,
         );
       }
 
-      return json({ error: "Not found." }, 404, origin);
+      return json({ error: "Not found." }, 404, origin, env);
     } catch (error) {
-      return errorResponse(error, origin);
+      return errorResponse(error, origin, env);
     }
   },
 };

@@ -25,10 +25,20 @@ export const generateIV = (): Uint8Array => {
 };
 
 /**
- * Convert Uint8Array to base64 string
+ * Convert Uint8Array to base64.
+ *
+ * Chunked on purpose: `String.fromCharCode.apply(null, <huge array>)` blows
+ * the engine's argument limit ("Maximum call stack size exceeded") on large
+ * payloads — exactly the long messages and workspace blobs private mode
+ * encrypts. 32k-char chunks stay far below every engine's apply limit.
  */
 export const arrayToBase64 = (array: Uint8Array): string => {
-  return btoa(String.fromCharCode.apply(null, Array.from(array)));
+  const CHUNK = 0x8000;
+  let binary = "";
+  for (let i = 0; i < array.length; i += CHUNK) {
+    binary += String.fromCharCode(...array.subarray(i, i + CHUNK));
+  }
+  return btoa(binary);
 };
 
 /**
@@ -127,8 +137,12 @@ export const decrypt = async (
 export interface EncryptedEntry {
   titleEncrypted: string;
   contentEncrypted: string;
+  /** IV for `contentEncrypted`. */
   iv: string;
   salt: string;
+  /** IV for `titleEncrypted` — fresh per entry. Falls back to `iv` when
+   *  absent (legacy entries encrypted both fields under the shared IV). */
+  titleIv?: string;
 }
 
 export const encryptEntry = async (
@@ -137,16 +151,22 @@ export const encryptEntry = async (
   password: string
 ): Promise<EncryptedEntry> => {
   const salt = generateSalt();
-  const iv = generateIV();
   const key = await deriveKey(password, salt);
 
-  const titleEncrypted = await encrypt(title, key, iv);
-  const contentEncrypted = await encrypt(content, key, iv);
+  // AES-GCM requires a UNIQUE IV per (key, message) pair — reusing one IV
+  // for both the title and the content leaks the XOR of the two plaintexts
+  // and breaks the authentication guarantees. Two fresh IVs, one per field.
+  const titleIv = generateIV();
+  const contentIv = generateIV();
+
+  const titleEncrypted = await encrypt(title, key, titleIv);
+  const contentEncrypted = await encrypt(content, key, contentIv);
 
   return {
     titleEncrypted,
     contentEncrypted,
-    iv: arrayToBase64(iv),
+    iv: arrayToBase64(contentIv),
+    titleIv: arrayToBase64(titleIv),
     salt: arrayToBase64(salt),
   };
 };
@@ -168,7 +188,17 @@ export const decryptEntry = async (
   const iv = base64ToArray(entry.iv);
   const key = await deriveKey(password, salt);
 
-  const title = await decrypt(entry.titleEncrypted, key, iv);
+  // Legacy entries encrypted BOTH fields under the shared `iv`; current
+  // entries carry a separate `titleIv`. Try the dedicated IV first, then the
+  // shared one — wrong-IV GCM decrypt throws, so the fallback is unambiguous.
+  let title: string;
+  try {
+    title = entry.titleIv
+      ? await decrypt(entry.titleEncrypted, key, base64ToArray(entry.titleIv))
+      : await decrypt(entry.titleEncrypted, key, iv);
+  } catch {
+    title = await decrypt(entry.titleEncrypted, key, iv);
+  }
   const content = await decrypt(entry.contentEncrypted, key, iv);
 
   return { title, content };

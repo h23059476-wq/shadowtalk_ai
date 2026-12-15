@@ -7,6 +7,22 @@
   to = "/index.html"
   status = 200
 
+# COOP stays relaxed site-wide (`same-origin-allow-popups`) so the Firebase
+# signInWithPopup flow keeps its window.opener — strict `same-origin` makes
+# Google sign-in hang (see public/_headers for the full rationale).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
+    Cross-Origin-Embedder-Policy = "credentialless"
+
+# Computer Mode — WebContainer needs full cross-origin isolation.
+[[headers]]
+  for = "/computer"
+  [headers.values]
+    Cross-Origin-Opener-Policy = "same-origin"
+    Cross-Origin-Embedder-Policy = "credentialless"
+
 [[headers]]
   for = "/computer-frame.html"
   [headers.values]
@@ -16,12 +32,4 @@
 [[headers]]
   for = "/sw.js"
   [headers.values]
-    Cross-Origin-Opener-Policy = "same-origin"
-    Cross-Origin-Embedder-Policy = "credentialless"
     Cross-Origin-Resource-Policy = "same-origin"
-
-[[headers]]
-  for = "/*"
-  [headers.values]
-    Cross-Origin-Opener-Policy = "same-origin"
-    Cross-Origin-Embedder-Policy = "credentialless"

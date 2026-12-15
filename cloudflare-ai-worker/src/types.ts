@@ -20,6 +20,12 @@ export interface Env {
   APP_TITLE: string;
   /** Daily per-user request cap shared by chat + images (string var, default 100). */
   DAILY_AI_LIMIT: string;
+  /**
+   * Optional comma-separated list of extra CORS-allowed origins (e.g. a
+   * preview deployment). The production origins (shadowtalk-ai.com, www,
+   * localhost dev) are always allowed.
+   */
+  ALLOWED_ORIGINS?: string;
 
   /**
    * Key pool (set with `wrangler secret put`) — primary key first, up to 5
@@ -65,24 +71,64 @@ export class GatewayError extends Error {
 }
 
 /** JSON error body — identical shape to the Functions `sendError` helper. */
-export function errorResponse(error: unknown, origin: string | null): Response {
+export function errorResponse(error: unknown, origin: string | null, env?: Env): Response {
   const status = error instanceof GatewayError ? error.status : 500;
   const message = error instanceof Error ? error.message : "Internal server error";
   return new Response(JSON.stringify({ error: message }), {
     status,
-    headers: withCors({ "Content-Type": "application/json" }, origin),
+    headers: withCors({ "Content-Type": "application/json" }, origin, env),
   });
+}
+
+/**
+ * Production origins allowed to read this gateway's responses from a
+ * browser. Requests WITHOUT an Origin header (server-to-server, curl) are
+ * not CORS-governed and get `*`; requests from any other origin get no
+ * `Access-Control-Allow-Origin` header, so the browser blocks the response —
+ * the shared key pool is not available to arbitrary third-party pages even
+ * if they mint their own Firebase token for this project.
+ */
+const ALWAYS_ALLOWED_ORIGINS = new Set([
+  "https://shadowtalk-ai.com",
+  "https://www.shadowtalk-ai.com",
+]);
+
+function isAllowedOrigin(origin: string, env?: Env): boolean {
+  if (ALWAYS_ALLOWED_ORIGINS.has(origin)) return true;
+  // Local development (any port).
+  try {
+    const url = new URL(origin);
+    if (url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "::1") {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return (env?.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean)
+    .includes(origin);
 }
 
 export function withCors(
   headers: Record<string, string>,
   origin: string | null,
+  env?: Env,
 ): Record<string, string> {
+  let allowOrigin: string;
+  if (!origin) {
+    // Non-browser client — CORS does not apply.
+    allowOrigin = "*";
+  } else {
+    allowOrigin = isAllowedOrigin(origin, env) ? origin : "";
+  }
   return {
     ...headers,
-    "Access-Control-Allow-Origin": origin || "*",
+    ...(allowOrigin ? { "Access-Control-Allow-Origin": allowOrigin } : {}),
     "Access-Control-Allow-Methods": "GET, POST, HEAD, OPTIONS",
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Access-Control-Max-Age": "86400",
+    "Vary": "Origin",
   };
 }

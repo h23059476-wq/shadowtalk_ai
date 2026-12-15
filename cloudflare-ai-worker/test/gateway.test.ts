@@ -143,6 +143,57 @@ describe("router", () => {
     expect(res.headers.get("access-control-allow-headers")).toContain("Authorization");
   });
 
+  it("keeps Access-Control-Allow-Origin: * when no Origin header is present (server-to-server)", async () => {
+    mockGlobalFetch();
+    const res = await worker.fetch(jsonRequest("/", "GET"), makeEnv());
+    expect(res.status).toBe(200);
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+  });
+
+  it("echoes allowed production origins", async () => {
+    mockGlobalFetch();
+    for (const origin of ["https://shadowtalk-ai.com", "https://www.shadowtalk-ai.com"]) {
+      const res = await worker.fetch(
+        new Request("https://gateway.example.com/chat", { method: "OPTIONS", headers: { Origin: origin } }),
+        makeEnv(),
+      );
+      expect(res.status).toBe(204);
+      expect(res.headers.get("access-control-allow-origin")).toBe(origin);
+    }
+  });
+
+  it("allows localhost dev origins (any port)", async () => {
+    mockGlobalFetch();
+    const res = await worker.fetch(
+      new Request("https://gateway.example.com/chat", { method: "OPTIONS", headers: { Origin: "http://localhost:5173" } }),
+      makeEnv(),
+    );
+    expect(res.status).toBe(204);
+    expect(res.headers.get("access-control-allow-origin")).toBe("http://localhost:5173");
+  });
+
+  it("withholds Access-Control-Allow-Origin for foreign origins (browser blocks the read)", async () => {
+    mockGlobalFetch();
+    const res = await worker.fetch(
+      new Request("https://gateway.example.com/chat", { method: "OPTIONS", headers: { Origin: "https://evil.example" } }),
+      makeEnv(),
+    );
+    expect(res.status).toBe(204);
+    expect(res.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  it("honors the ALLOWED_ORIGINS env override", async () => {
+    mockGlobalFetch();
+    const res = await worker.fetch(
+      new Request("https://gateway.example.com/chat", {
+        method: "OPTIONS",
+        headers: { Origin: "https://preview.shadowtalk-ai.pages.dev" },
+      }),
+      makeEnv({ ALLOWED_ORIGINS: "https://preview.shadowtalk-ai.pages.dev" }),
+    );
+    expect(res.headers.get("access-control-allow-origin")).toBe("https://preview.shadowtalk-ai.pages.dev");
+  });
+
   it("GET / returns health JSON", async () => {
     mockGlobalFetch();
     const res = await worker.fetch(jsonRequest("/", "GET"), makeEnv());

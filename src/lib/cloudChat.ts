@@ -83,8 +83,8 @@ export interface CloudChatResult {
 
 export function isCloudChatConfigured(): boolean {
   // The AI gateway host (VITE_AI_GATEWAY_URL → VITE_FIREBASE_FUNCTIONS_URL →
-  // worker default). The worker keeps its documented 404 on /chat, so a live
-  // Functions URL must be set in the deployment env for shared chat to work.
+  // worker default). The default worker serves the auth-gated /chat route
+  // (verified live), so shared chat works without extra env config.
   return Boolean(aiGatewayBaseUrl);
 }
 
@@ -318,8 +318,17 @@ export async function streamCloudChat(
   // The open demo has no Firebase session, no key vault and no on-device
   // engine: route straight to the same-origin demo endpoint BEFORE any
   // local/BYOK/shared logic, so a guest's first message always gets an answer.
+  // PRODUCTION FALLBACK: the demo gateway is a dev/preview-server plugin and
+  // may not exist on the deployed origin (static hosts answer with the SPA
+  // shell). In that case fall through to the standard guest tiers below —
+  // the visitor's instant anonymous session + shared gateway still answer —
+  // instead of dead-ending the landing CTA with a confusing error.
   if (opts.demo) {
-    return streamDemoChat(messages, opts);
+    const demoResult = await streamDemoChat(messages, opts);
+    if (demoResult.error !== DEMO_GATEWAY_UNAVAILABLE) {
+      return demoResult;
+    }
+    console.info("[cloud-chat] demo gateway unavailable on this origin — falling through to standard guest routing");
   }
 
   // ── Hybrid: on-device first when provisioned ──
@@ -495,6 +504,17 @@ export async function streamCloudChat(
 }
 
 /**
+ * Sentinel error: the same-origin demo gateway is not actually deployed
+ * behind this origin. In production the static host answers /api/demo-chat
+ * with the SPA's index.html (HTTP 200 but text/html) or a plain 404 — the
+ * request was never going to stream. streamCloudChat treats this sentinel as
+ * "route me through the standard guest tiers instead", so the landing CTA
+ * (/chatbot?demo=true) still produces a real answer on any deployment.
+ */
+export const DEMO_GATEWAY_UNAVAILABLE =
+  "__demo_gateway_unavailable__";
+
+/**
  * Landing-page demo gateway client (no account, same-origin /api/demo-chat).
  *
  * Mirrors streamBuiltInChat's SSE handling but needs no auth token and no
@@ -580,6 +600,12 @@ async function streamDemoChat(
   if (!resp.ok) {
     disarmWatchdog();
     if (opts.signal) opts.signal.removeEventListener("abort", onOuterAbort);
+    // Gateway simply not deployed on this origin (static host, no edge
+    // function) — hand the turn back to the standard guest routing instead
+    // of dead-ending the visitor.
+    if (resp.status === 404 || resp.status === 501 || resp.status === 502) {
+      return { content: "", error: DEMO_GATEWAY_UNAVAILABLE, source: "demo" };
+    }
     let message = `Demo request failed (${resp.status})`;
     try {
       const body = await resp.json();
@@ -593,6 +619,17 @@ async function streamDemoChat(
       message = "The open demo hit its per-visitor limit — create a free account to keep chatting.";
     }
     return { content: "", error: message, source: "demo" };
+  }
+
+  // Production static hosts answer the missing edge endpoint with the SPA
+  // shell (HTTP 200, text/html). Detect it BEFORE reading the stream — the
+  // HTML would parse as zero SSE events and surface a misleading
+  // "closed the connection" error.
+  const contentType = resp.headers?.get?.("content-type") || "";
+  if (contentType.includes("text/html")) {
+    disarmWatchdog();
+    if (opts.signal) opts.signal.removeEventListener("abort", onOuterAbort);
+    return { content: "", error: DEMO_GATEWAY_UNAVAILABLE, source: "demo" };
   }
   if (!resp.body) {
     disarmWatchdog();
@@ -828,13 +865,20 @@ async function streamBuiltInChat(
 
   if (!resp || !resp.ok) {
     let message = `AI request failed (${resp?.status || 'Network Error'})`;
+    let serverError: string | null = null;
     try {
       const body = await resp?.json();
+      serverError = typeof body?.error === "string" ? body.error : null;
       message = body?.error || message;
     } catch {
       /* keep default */
     }
-    if (resp?.status === 429) message = "Rate limit reached — please try again in a moment.";
+    if (resp?.status === 429) {
+      // Prefer the gateway's own body — it carries the actionable detail
+      // ("Daily AI limit reached (100 requests). Your limit resets at
+      // 00:00 UTC."); the generic copy is only a fallback for a bare 429.
+      message = serverError || "Rate limit reached — please try again in a moment.";
+    }
     if (resp?.status === 402) message = "AI credits exhausted — check your plan or billing.";
     if (resp?.status === 401) message = "AI gateway authentication failed — please sign in again.";
     if (resp?.status && resp.status >= 500) message = "AI service is temporarily unavailable — please try again.";

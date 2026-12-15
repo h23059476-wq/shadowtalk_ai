@@ -87,7 +87,7 @@ function openrouterHeaders(apiKey: string, env: Env): Record<string, string> {
 }
 
 /** SSE response that pipes OpenRouter chunks and emits idle heartbeats. */
-function sseResponse(upstreamBody: ReadableStream<Uint8Array>, model: string, origin: string | null): Response {
+function sseResponse(upstreamBody: ReadableStream<Uint8Array>, model: string, origin: string | null, env: Env): Response {
   let upstreamReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
 
   const stream = new ReadableStream<Uint8Array>({
@@ -149,6 +149,7 @@ function sseResponse(upstreamBody: ReadableStream<Uint8Array>, model: string, or
         "X-Accel-Buffering": "no",
       },
       origin,
+      env,
     ),
   });
 }
@@ -299,6 +300,7 @@ export async function handleChat(
             "X-Model": model,
           },
           origin,
+          env,
         ),
       });
     }
@@ -319,13 +321,13 @@ export async function handleChat(
         void reader.cancel().catch(() => {});
       },
     });
-    return sseResponse(combined, model, origin);
+    return sseResponse(combined, model, origin, env);
   } catch (error) {
     // Release the reservation when the request failed before any upstream
     // byte reached the client (same accounting as the Functions gateway).
     if (reserved) {
       await releaseDailyRequest(env.QUOTA_KV, user.uid).catch(() => {});
     }
-    return errorResponse(error, origin);
+    return errorResponse(error, origin, env);
   }
 }

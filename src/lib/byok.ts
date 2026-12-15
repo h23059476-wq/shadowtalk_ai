@@ -326,14 +326,17 @@ async function streamAnthropicChat(
       if ((error as Error)?.name === "AbortError") {
         if (opts.signal?.aborted) {
           hardening.dispose();
+          void reader.cancel().catch(() => {}); // release the socket on caller cancel
           throw error; // caller-cancelled — propagate
         }
         // Silence watchdog fired: Anthropic stopped sending bytes mid-reply.
         hardening.dispose();
+        void reader.cancel().catch(() => {});
         streamError = "Anthropic stopped responding mid-reply — the connection stalled. Please regenerate.";
         break;
       }
       hardening.dispose();
+      void reader.cancel().catch(() => {});
       streamError = "Anthropic connection error mid-reply. Please regenerate.";
       break;
     }
@@ -515,14 +518,17 @@ export async function streamByokChat(
       if ((error as Error)?.name === "AbortError") {
         if (opts.signal?.aborted) {
           hardening.dispose();
+          void reader.cancel().catch(() => {}); // release the socket on caller cancel
           throw error; // caller-cancelled — propagate
         }
         // Silence watchdog fired: the provider stopped sending bytes mid-reply.
         hardening.dispose();
+        void reader.cancel().catch(() => {});
         streamError = `${provider.label} stopped responding mid-reply — the connection stalled. Please regenerate.`;
         break;
       }
       hardening.dispose();
+      void reader.cancel().catch(() => {});
       streamError = `${provider.label} connection error mid-reply. Please regenerate.`;
       break;
     }
