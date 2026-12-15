@@ -46,27 +46,27 @@ export function SettingsByokCard() {
 
   // Tier 2 — Hugging Face account connection (OAuth + PKCE). The stored token
   // feeds BOTH the Inference Router (chat) and the free ZeroGPU image path.
-  const [hfState, setHfState] = useState<{ connected: boolean; username?: string; oauthConfigured: boolean }>({
+  // The whole section is gated on VITE_HF_CLIENT_ID at render time: on
+  // deployments without an HF OAuth client it is never rendered (no disabled
+  // button, no developer-config text) instead of dead-ending the user.
+  const hfOAuthAvailable = Boolean(
+    (import.meta.env.VITE_HF_CLIENT_ID as string | undefined)?.trim(),
+  );
+  const [hfState, setHfState] = useState<{ connected: boolean; username?: string }>({
     connected: false,
-    oauthConfigured: false,
   });
   useEffect(() => {
     void (async () => {
-      const [{ isHfAccountConnected, getHfCredentials }, { isHfOAuthConfigured }] = await Promise.all([
+      const [{ isHfAccountConnected, getHfCredentials }] = await Promise.all([
         import("@/lib/auth/hfCredentials"),
-        import("@/lib/auth/hfOAuth"),
       ]);
       const creds = await getHfCredentials();
-      setHfState({ connected: await isHfAccountConnected(), username: creds?.username, oauthConfigured: isHfOAuthConfigured() });
+      setHfState({ connected: await isHfAccountConnected(), username: creds?.username });
     })();
   }, []);
 
   const connectHf = async () => {
-    const { startHfSignIn, isHfOAuthConfigured } = await import("@/lib/auth/hfOAuth");
-    if (!isHfOAuthConfigured()) {
-      toast.error("This deployment has no Hugging Face OAuth client configured (missing VITE_HF_CLIENT_ID).");
-      return;
-    }
+    const { startHfSignIn } = await import("@/lib/auth/hfOAuth");
     try {
       window.location.href = await startHfSignIn();
     } catch (error) {
@@ -261,7 +261,10 @@ export function SettingsByokCard() {
         </div>
 
         {/* Tier 2 — Sign in with Hugging Face (OAuth + PKCE). Token stored in the
-            encrypted SecureStore; feeds the Inference Router + ZeroGPU image path. */}
+            encrypted SecureStore; feeds the Inference Router + ZeroGPU image path.
+            Rendered ONLY when VITE_HF_CLIENT_ID is configured — end users never
+            see a disabled connect button or raw deployment-config text. */}
+        {hfOAuthAvailable && (
         <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3 space-y-2">
           <p className="text-sm font-medium flex items-center gap-2">
             <ExternalLink className="h-3.5 w-3.5 text-amber-400" />
@@ -280,16 +283,10 @@ export function SettingsByokCard() {
           {hfState.connected ? (
             <Button variant="outline" size="sm" onClick={disconnectHf}>Disconnect Hugging Face</Button>
           ) : (
-            <Button size="sm" onClick={connectHf} disabled={!hfState.oauthConfigured}>
-              Connect Hugging Face
-            </Button>
-          )}
-          {!hfState.oauthConfigured && (
-            <p className="text-[10px] text-muted-foreground/70">
-              Deployment config: set VITE_HF_CLIENT_ID (OAuth client at huggingface.co/settings/connected-applications, redirect URI “{window.location.origin}/auth/hf/callback”).
-            </p>
+            <Button size="sm" onClick={connectHf}>Connect Hugging Face</Button>
           )}
         </div>
+        )}
       </CardContent>
     </Card>
   );
