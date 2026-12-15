@@ -43,8 +43,18 @@ describe("site link audit", () => {
    * and not the /auth/hf/callback OAuth redirect target — the browser only
    * lands there by huggingface.co's redirect, never by palette navigation).
    * Every one of these must be reachable from the CommandPalette.
+   *
+   * Pillar-focus refactor: /themes (Appearance Studio) and /shadow-twin keep
+   * their routes for existing deep links and share URLs, but are no longer
+   * surfaced in navigation — including the Cmd+K palette — so they are
+   * deliberately exempted from palette coverage here.
    */
-  const PALETTE_ROUTE_EXCEPTIONS = new Set(["/auth/action", "/auth/hf/callback"]);
+  const PALETTE_ROUTE_EXCEPTIONS = new Set([
+    "/auth/action",
+    "/auth/hf/callback",
+    "/themes",
+    "/shadow-twin",
+  ]);
   const renderedStaticRoutes = appSource
     .split("\n")
     .filter((line) => line.includes('path="') && line.includes("element="))

@@ -45,7 +45,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import type { AIProvider } from "@/lib/aiProviders";
-import { ViralShareButton } from "@/components/chat/ViralShareButton";
 import { motion } from "framer-motion";
 
 type Personality = "friendly" | "sarcastic" | "professional" | "creative" | "meticulous" | "curious" | "diplomatic" | "witty" | "pragmatic" | "inquisitive" | "spicy";
@@ -333,8 +332,6 @@ const ChatHeaderInner = ({
           </div>
 
           <div className="flex items-center gap-1.5 text-slate-400">
-            <ViralShareButton className="h-8 w-8 rounded-lg text-slate-400 hover:text-foreground hover:bg-white/[0.06]" />
-
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>

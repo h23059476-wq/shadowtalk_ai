@@ -34,14 +34,11 @@ interface ChatMessagesProps {
   onOpenIDE?: (code: string, language: string) => void;
   onLaunchWebsite?: (code: string, language: string) => void;
   onOpenInBrowser?: (url: string) => void;
-  onShareReply?: (content: string) => void;
   /** Silent 1-step self-correction for a broken visual payload. */
   onVisualSelfCorrect?: (rawPayload: string, error: string) => void;
   messagesEndRef: React.RefObject<HTMLDivElement>;
   thinkingStage?: 'understanding' | 'reasoning' | 'generating' | 'refining' | null;
   layout?: 'default' | 'gemini' | 'shadow-pulse';
-  enterpriseShare?: boolean;
-  includeReferralInShare?: boolean;
 }
 
 export const ChatMessagesInner: React.FC<ChatMessagesProps> = ({
@@ -60,13 +57,10 @@ export const ChatMessagesInner: React.FC<ChatMessagesProps> = ({
   onOpenIDE,
   onLaunchWebsite,
   onOpenInBrowser,
-  onShareReply,
   onVisualSelfCorrect,
   messagesEndRef,
   thinkingStage,
   layout = 'default',
-  enterpriseShare,
-  includeReferralInShare,
 }) => {
   const isGemini = layout === 'gemini' || layout === 'shadow-pulse';
   const STAGE_INFO = {
@@ -150,9 +144,6 @@ export const ChatMessagesInner: React.FC<ChatMessagesProps> = ({
             onOpenIDE={onOpenIDE}
             onLaunchWebsite={onLaunchWebsite}
             onOpenInBrowser={onOpenInBrowser}
-            onShareReply={onShareReply}
-            enterpriseShare={enterpriseShare}
-            includeReferralInShare={includeReferralInShare}
             layout={isGemini ? 'gemini' : 'default'}
             onVisualSelfCorrect={onVisualSelfCorrect}
           />

@@ -67,7 +67,6 @@ const Index = () => {
         PAGE_SEO.chatbot,
         PAGE_SEO.pricing,
         PAGE_SEO.docs,
-        PAGE_SEO.themes,
         PAGE_SEO.faq,
       ].map((meta) => ({
         name: meta.title,

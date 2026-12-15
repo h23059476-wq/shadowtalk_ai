@@ -85,9 +85,9 @@ export const PAGE_SEO: Record<string, PageMeta> = {
     canonical: `${SITE_URL}/chatbot`,
   },
   pricing: {
-    title: "Pricing — Free to Use, BYOK for Models",
+    title: "Pricing — Free Tier & Founder Lifetime",
     description:
-      "ShadowTalk AI is free: no subscription, no credit card, no feature locks. Bring your own AI provider API key; your provider may charge for API usage.",
+      "Start free: instant guest chat with daily shared limits and offline on-device WebGPU models. One one-time Founder Lifetime payment unlocks unlimited 16+ provider BYOK at cost, Deep Research, Artifacts & Canvas, 3B/Coder models, the Hybrid Router, Private Mode and the IDE.",
     canonical: `${SITE_URL}/pricing`,
   },
   docs: {
@@ -346,7 +346,7 @@ export const PAGE_SEO: Record<string, PageMeta> = {
   changelog: {
     title: "Changelog — What Shipped",
     description:
-      "Every shipped change to ShadowTalk AI: new workspace features, Appearance Studio upgrades and reliability fixes.",
+      "Every shipped change to ShadowTalk AI: new workspace features, offline AI improvements and reliability fixes.",
     canonical: `${SITE_URL}/changelog`,
   },
   downloads: {

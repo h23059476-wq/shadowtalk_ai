@@ -39,7 +39,7 @@ const WhatIsShadowTalk = () => {
           badgeIcon={Sparkles}
           title={
             <>
-              An AI workspace that <span className="gradient-text">executes missions</span>, not just replies.
+              An AI workspace that <span className="gradient-text">ships real work</span>, not just replies.
             </>
           }
           subtitle={

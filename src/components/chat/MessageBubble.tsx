@@ -1,13 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { User, Copy, RefreshCw, Volume2, VolumeX, Lock, Edit2, ExternalLink, Compass, Sparkles, Share2, MoreHorizontal, FileText, Paperclip, ShieldCheck } from 'lucide-react';
+import { User, Copy, RefreshCw, Volume2, VolumeX, Lock, Edit2, ExternalLink, Compass, Sparkles, MoreHorizontal, FileText, Paperclip, ShieldCheck } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { formatCopyWithAttribution } from '@/lib/growth/selfMarketing';
-import { useUserReferralCode } from '@/hooks/useUserReferralCode';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
 import { LazyMarkdown } from './LazyMarkdown';
@@ -136,11 +134,8 @@ interface MessageBubbleProps {
   layout?: 'default' | 'gemini' | 'shadow-pulse';
   /** @deprecated Prefer `layout`. Kept for older ChatMessages that pass variant="neural". */
   variant?: 'default' | 'neural';
-  onShareReply?: (content: string) => void;
   /** Silent 1-step self-correction for a broken visual payload. */
   onVisualSelfCorrect?: (rawPayload: string, error: string) => void;
-  enterpriseShare?: boolean;
-  includeReferralInShare?: boolean;
 }
 
 const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
@@ -159,13 +154,9 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   onOpenInBrowser,
   layout: layoutProp = 'default',
   variant,
-  onShareReply,
   onVisualSelfCorrect,
-  enterpriseShare = false,
-  includeReferralInShare = true,
 }) => {
   const { toast } = useToast();
-  const referralCode = useUserReferralCode();
   const isUser = message.type === 'user';
   const isWelcome = message.id === 'welcome';
   const layout =
@@ -179,21 +170,9 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   }, [message.content, isUser, isWelcome]);
 
   const handleCopy = async () => {
-    const text = !isUser
-      ? formatCopyWithAttribution(
-          message.content,
-          includeReferralInShare ? referralCode : null,
-          { enterprise: enterpriseShare },
-        )
-      : message.content;
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.writeText(message.content);
     toast({
       title: 'Copied to clipboard',
-      description: !isUser
-        ? enterpriseShare
-          ? 'Includes invite link for colleagues.'
-          : 'Includes your ShadowTalk invite link.'
-        : undefined,
     });
   };
 
@@ -702,16 +681,6 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                       <Lock className="h-3 w-3 ml-auto opacity-60" aria-label="Upgrade required" />
                     )}
                   </DropdownMenuItem>
-                  {onShareReply && (
-                    <DropdownMenuItem
-                      onClick={() => onShareReply(message.content)}
-                      disabled={isLoading}
-                      className="gap-2 text-[13px]"
-                    >
-                      <Share2 className="h-3.5 w-3.5" />
-                      Share reply
-                    </DropdownMenuItem>
-                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}

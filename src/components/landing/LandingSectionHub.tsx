@@ -494,7 +494,7 @@ export const LandingSectionHub = ({
                       Transparent, Developer-Friendly Pricing
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-400">
-                      Free to start without credit card. Upgrade when you need sovereign enterprise limits.
+                      Free to start instantly. One Founder Lifetime payment unlocks the full stack.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -512,10 +512,10 @@ export const LandingSectionHub = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="p-4 rounded-2xl bg-slate-950/60 border border-white/10 flex flex-col justify-between">
                     <div>
-                      <span className="text-xs font-mono text-slate-400">Free Tier</span>
+                      <span className="text-xs font-mono text-slate-400">Free</span>
                       <p className="text-2xl font-bold text-white mt-1">$0</p>
                       <p className="text-xs text-slate-400 mt-2">
-                        Core AI chat, deep research, code IDE — free forever without card.
+                        Instant guest chat with daily shared limits, 0.5B–1B offline WebGPU models.
                       </p>
                     </div>
                     <Link
@@ -528,22 +528,22 @@ export const LandingSectionHub = ({
 
                   <div className="p-4 rounded-2xl bg-slate-950/60 border border-emerald-500/40 shadow-[0_0_20px_rgba(16,185,129,0.15)] flex flex-col justify-between relative overflow-hidden">
                     <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">
-                      POPULAR
+                      ONE-TIME
                     </span>
                     <div>
-                      <span className="text-xs font-mono text-emerald-400">Pro</span>
+                      <span className="text-xs font-mono text-emerald-400">Founder Lifetime</span>
                       <p className="text-2xl font-bold text-white mt-1">
-                        $5<span className="text-xs text-slate-400 font-normal">/mo</span>
+                        Once<span className="text-xs text-slate-400 font-normal"> — yours forever</span>
                       </p>
                       <p className="text-xs text-slate-400 mt-2">
-                        Unlimited reasoning, high-depth research, multi-agent workspaces, WebGPU priority.
+                        Unlimited BYOK, Deep Research, Artifacts & Canvas, 3B/Coder models, Hybrid Router, Private Mode + Kill Switch, /ide, unlimited Workspaces.
                       </p>
                     </div>
                     <Link
                       to="/pricing"
                       className="mt-4 w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold text-center block transition-colors"
                     >
-                      View Pro Details
+                      See Founder Lifetime
                     </Link>
                   </div>
                 </div>

@@ -9,17 +9,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Globe, Monitor, Moon, Palette, Paintbrush, Settings, Volume2 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
+import { Globe, Monitor, Moon, Palette, Settings } from "lucide-react";
 import { useTheme } from "next-themes";
 import {
   getUiCompactMode,
   getUiLanguage,
-  getUiSoundEnabled,
   setUiCompactMode,
   setUiLanguage,
-  setUiSoundEnabled,
 } from "@/lib/profilePreferences";
 import { SettingsSectionHeader } from "@/components/settings/SettingsSectionHeader";
 import { SettingsStagger, SettingsStaggerItem } from "@/components/settings/SettingsStagger";
@@ -48,9 +44,7 @@ function SettingRow({
 }
 
 export function SettingsGeneralSection() {
-  const navigate = useNavigate();
   const { setTheme } = useTheme();
-  const [soundEnabled, setSoundEnabled] = useState(() => getUiSoundEnabled());
   const [compactMode, setCompactMode] = useState(() => getUiCompactMode());
   const [language, setLanguage] = useState(() => getUiLanguage());
 
@@ -99,24 +93,6 @@ export function SettingsGeneralSection() {
                 </SelectContent>
               </Select>
             </SettingRow>
-            <Button
-              type="button"
-              variant="secondary"
-              className="w-full gap-2"
-              onClick={() => navigate("/themes?design=new")}
-            >
-              <Paintbrush className="h-4 w-4" />
-              Open custom theme designer
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full gap-2"
-              onClick={() => navigate("/themes")}
-            >
-              <Palette className="h-4 w-4" />
-              Browse 100+ themes
-            </Button>
           </SettingsShellCard>
 
           <SettingsShellCard title="Compact mode" description="Tighter spacing" icon={Monitor}>
@@ -127,19 +103,6 @@ export function SettingsGeneralSection() {
                 onCheckedChange={(v) => {
                   setCompactMode(v);
                   setUiCompactMode(v);
-                }}
-              />
-            </SettingRow>
-          </SettingsShellCard>
-
-          <SettingsShellCard title="Sound effects" description="UI feedback" icon={Volume2}>
-            <SettingRow className="flex items-center justify-between p-3 rounded-xl">
-              <p className="text-sm">Play sounds</p>
-              <Switch
-                checked={soundEnabled}
-                onCheckedChange={(v) => {
-                  setSoundEnabled(v);
-                  setUiSoundEnabled(v);
                 }}
               />
             </SettingRow>

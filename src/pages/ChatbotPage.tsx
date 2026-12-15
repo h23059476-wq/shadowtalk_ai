@@ -28,14 +28,11 @@ import { initModelManager } from "@/services/modelManager";
 const SettingsByokCard = lazy(() => import("@/components/settings/SettingsByokCard").then(m => ({ default: m.SettingsByokCard })));
 import { ChatToolbar } from "@/components/chat/ChatToolbar";
 import { ContextIndicator } from "@/components/chat/ContextIndicator";
-import { TokenTelemetryBadge } from "@/components/chat/TokenTelemetryBadge";
 import { McpApprovalDialog, type McpApprovalRequest } from "@/components/chat/McpApprovalDialog";
 import { EnterpriseWelcomeBanner } from "@/components/chat/EnterpriseWelcomeBanner";
 import { ChatShadowSidebar } from "@/components/chat/ChatShadowSidebar";
 import { isOffline, withNetworkTimeout } from "@/lib/offlineGuards";
 import { ChatInput } from "@/components/chat/ChatInput";
-import { ShareWinBanner } from "@/components/growth/ShareWinBanner";
-import { ShareResultDialog } from "@/components/growth/ShareResultDialog";
 import { ChatMessages } from "@/components/chat/ChatMessages";
 import type { UserContext } from "@/components/chat/UserContextPanel";
 import { inferDocumentTypeFromMessage } from "@/lib/kimiDocumentGeneration";
@@ -85,7 +82,6 @@ import { generateImageWithFallback, isImageGenerationReady } from "@/lib/imageGe
 // These are only needed when a user attaches a file, not on every page visit.
 const lazyDocIntel = () => import("@/lib/documentIntelligence");
 const lazyVidIntel = () => import("@/lib/videoIntelligence");
-import { TokenCostBadge } from "@/components/chat/TokenCostBadge";
 
 
 // Removed broken imports
@@ -119,14 +115,6 @@ import { markHasChatted, completeQuickPrompt, hasChattedBefore } from "@/lib/gro
 import { recordFunnelEvent, recordChatbotView } from "@/lib/growth/funnelEvents";
 import { trackShadowTalkEvent } from "@/lib/analyticsEventTracker";
 
-import {
-  buildChatShareSubtitle,
-  buildChatShareTitle,
-  isShareWorthyReply,
-  recordChatShareBannerShown,
-  shouldShowChatShareBanner,
-} from "@/lib/growth/selfMarketing";
-import { useUserReferralCode } from "@/hooks/useUserReferralCode";
 import { useChatSettings } from "@/hooks/useChatSettings";
 import { useE2EE } from "@/hooks/useE2EE";
 import { useChatPrivateMode } from "@/hooks/useChatPrivateMode";
@@ -276,21 +264,6 @@ const ChatbotPage = () => {
   // Privacy ledger — on-device inference events are journaled so the user can
   // verify which replies never left their machine.
   const { log: logMemoryEvent } = useShadowMemoryContext();
-  
-  // Mocks for removed enterprise and self-healing features
-  const enterprise = {
-    isEnterpriseUser: false,
-    hideMonetization: false,
-    hideReferralNudges: false,
-    includeReferralInShare: false,
-    allowProductSharing: true,
-    needsWorkEmailSignIn: false,
-    tenant: null,
-    displayOrgName: null,
-    showInviteColleagues: false,
-    showOnboarding: false,
-    showHelpFab: false
-  };
 
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -353,11 +326,8 @@ const ChatbotPage = () => {
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [showShadowBrowser, setShowShadowBrowser] = useState(false);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
-  const [chatShareOffer, setChatShareOffer] = useState<{ title: string; subtitle?: string; prompt?: string; answer?: string } | null>(null);
-  const [chatShareDialogOpen, setChatShareDialogOpen] = useState(false);
   // Final completion phase — consent-gated legacy E2EE vault recovery.
   const [legacyVaultRecoveryOpen, setLegacyVaultRecoveryOpen] = useState(false);
-  const [chatShareCustomLink, setChatShareCustomLink] = useState<string | null>(null);
   const [showMultiModel, setShowMultiModel] = useState(false);
   const [showVisualReasoning, setShowVisualReasoning] = useState(false);
   const [showImageDecoder, setShowImageDecoder] = useState(false);
@@ -377,10 +347,8 @@ const ChatbotPage = () => {
   const [showSignInPrompt, setShowSignInPrompt] = useState(false);
   const [signInPromptReason, setSignInPromptReason] = useState<"chats" | "images" | "deepResearch" | "general">("chats");
   const [showBrowseActivity, setShowBrowseActivity] = useState(false);
-  const [shadowTwinActive, setShadowTwinActive] = useState(false);
 
   const pushPermissionAskedRef = useRef(false);
-  const referralCode = useUserReferralCode();
   const [guestArchivedIds, setGuestArchivedIdsState] = useState<Set<string>>(() =>
     getGuestArchivedIds(),
   );
@@ -1472,7 +1440,7 @@ Structure and Content Guidelines:
       }));
 
       const shadowMatchInitial = lastUser.match(/@([a-zA-Z0-9_-]+)-shadow/i);
-      if (shadowMatchInitial || shadowTwinActive) {
+      if (shadowMatchInitial) {
         const shadowName = shadowMatchInitial ? shadowMatchInitial[1] : "User";
         routerMessages.unshift({
           role: "system",
@@ -1521,7 +1489,7 @@ Structure and Content Guidelines:
       let pendingContent: string | null = null;
       let rafId: number | null = null;
       const shadowMatch = lastUser.match(/@([a-zA-Z0-9_-]+)-shadow/i);
-      const isShadowTwin = !!shadowMatch || shadowTwinActive;
+      const isShadowTwin = !!shadowMatch;
       const shadowTwinName = shadowMatch ? `${shadowMatch[1]}-shadow` : undefined;
 
       // Batch 4: provider-source label captured from streamCloudChat's result.
@@ -2657,13 +2625,6 @@ Structure and Content Guidelines:
               void requestPermission().catch(() => {});
             }
           }
-          if (assistantReply && isShareWorthyReply(assistantReply) && shouldShowChatShareBanner()) {
-            setChatShareOffer({
-              title: buildChatShareTitle(msgContent, assistantReply),
-              subtitle: buildChatShareSubtitle(msgContent),
-            });
-            recordChatShareBannerShown();
-          }
 
 
         } catch (err) {
@@ -2784,13 +2745,6 @@ Structure and Content Guidelines:
       });
 
       learnFromTurn(msgContent, assistantReply, conversationId);
-      if (assistantReply && isShareWorthyReply(assistantReply) && shouldShowChatShareBanner()) {
-        setChatShareOffer({
-          title: buildChatShareTitle(msgContent, assistantReply),
-          subtitle: buildChatShareSubtitle(msgContent),
-        });
-        recordChatShareBannerShown();
-      }
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
       trackShadowTalkEvent("mission_failed", { mission_id: conversationId, user_id: user?.id, error_type: err instanceof Error ? err.message : "unknown", success: false });
@@ -2842,43 +2796,6 @@ Structure and Content Guidelines:
     : user?.email
       ? user.email.charAt(0).toUpperCase()
       : "G";
-
-  const openChatShare = useCallback(
-    (assistantContent: string, userPrompt?: string) => {
-      const lastUser =
-        userPrompt ??
-        [...messages].reverse().find((m) => m.type === "user" && m.id !== "welcome")?.content ??
-        "";
-      const title = buildChatShareTitle(lastUser, assistantContent);
-      setChatShareOffer({
-        title,
-        subtitle: buildChatShareSubtitle(lastUser),
-        prompt: lastUser,
-        answer: assistantContent,
-      });
-      setChatShareCustomLink(null);
-      setChatShareDialogOpen(true);
-
-      // Publish a public /s/:slug URL in the background so the dialog can
-      // upgrade the copy-link and social buttons to point to the shareable page.
-      void (async () => {
-        try {
-          const mod = await import("@/lib/growth/publishSharedAnswer");
-          const published = await mod.publishSharedAnswer({
-            prompt: lastUser || "AI conversation",
-            answer: assistantContent,
-            title,
-            source: "chat",
-          });
-          setChatShareCustomLink(published.url);
-        } catch {
-          // silent: dialog falls back to default share link
-        }
-      })();
-    },
-    [messages],
-  );
-
 
   const handleExport = async () => {
     try {
@@ -2965,8 +2882,6 @@ Structure and Content Guidelines:
     onStopGeneration: handleStopGeneration,
     selectedFile,
     onFileSelect: setSelectedFile,
-    shadowTwinActive,
-    onToggleShadowTwin: () => setShadowTwinActive(v => !v),
     chatMode,
     onModeChange: setChatMode,
     personality,
@@ -3205,9 +3120,6 @@ Structure and Content Guidelines:
                       if (url) window.open(url, "_blank", "noopener,noreferrer");
                       else setShowShadowBrowser(true);
                     }}
-                    onShareReply={(content) => openChatShare(content)}
-                    enterpriseShare={enterprise.isEnterpriseUser}
-                    includeReferralInShare={enterprise.includeReferralInShare}
                     onVisualSelfCorrect={handleVisualSelfCorrect}
                     messagesEndRef={messagesEndRef}
                     layout="gemini"
@@ -3222,19 +3134,6 @@ Structure and Content Guidelines:
 
           {!isEmptyChat && (
             <>
-              {enterprise.allowProductSharing && (
-                <ShareWinBanner
-                  visible={Boolean(chatShareOffer && !chatShareDialogOpen)}
-                  title={chatShareOffer?.title ?? ""}
-                  subtitle={chatShareOffer?.subtitle}
-                  referralCode={enterprise.includeReferralInShare ? referralCode : null}
-                  colleagueMode={enterprise.isEnterpriseUser}
-                  orgName={enterprise.tenant?.name ?? enterprise.displayOrgName ?? undefined}
-                  onOpenShareDialog={() => setChatShareDialogOpen(true)}
-                  onDismiss={() => setChatShareOffer(null)}
-                />
-              )}
-
               <ZeroSetupCard
                 visible={zeroSetupNeeded}
                 onDismiss={() => setZeroSetupNeeded(false)}
@@ -3247,40 +3146,12 @@ Structure and Content Guidelines:
                 transition={SETTINGS_SPRING}
                 className="shadowtalk-chat-input-dock shrink-0"
               >
-                {costTracker.requestCount > 0 && (
-                  <div className="flex justify-center px-4 pb-1.5">
-                    <TokenCostBadge
-                      tokensPerSecond={costTracker.tokensPerSecond}
-                      lastRequestCost={costTracker.lastRequestCost}
-                      monthSpendUsd={costTracker.monthSpendUsd}
-                      savingsVsChatGptPlus={costTracker.savingsVsChatGptPlus}
-                      compact
-                    />
-                  </div>
-                )}
                 <div className="shadowtalk-chat-input-shell w-full">
                   <ChatInput {...chatInputProps} />
                 </div>
               </motion.div>
             </>
           )}
-          <ShareResultDialog
-            open={chatShareDialogOpen}
-            onOpenChange={(open) => {
-              setChatShareDialogOpen(open);
-              if (!open) {
-                setChatShareOffer(null);
-                setChatShareCustomLink(null);
-              }
-            }}
-            kind="chat"
-            title={chatShareOffer?.title ?? "Built with ShadowTalk AI"}
-            subtitle={chatShareOffer?.subtitle}
-            referralCode={enterprise.includeReferralInShare ? referralCode : null}
-            colleagueMode={enterprise.isEnterpriseUser}
-            orgName={enterprise.tenant?.name ?? enterprise.displayOrgName ?? undefined}
-            customLink={chatShareCustomLink ?? undefined}
-          />
         </ChatMainPanel>
 
         <Dialog open={showByok} onOpenChange={setShowByok}>

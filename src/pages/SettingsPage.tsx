@@ -35,7 +35,7 @@ import type { SettingsSectionId } from "@/lib/settingsTypes";
 
 const SECTIONS: readonly SettingsNavSection[] = [
   { id: "home", label: "Overview", icon: LayoutGrid, desc: "Quick access to all areas" },
-  { id: "general", label: "General", icon: Settings, desc: "Theme, language, sounds" },
+  { id: "general", label: "General", icon: Settings, desc: "Theme, language, compact mode" },
   { id: "personalization", label: "Personalization", icon: Sparkles, desc: "Instructions & tone" },
   { id: "chat", label: "Chat behavior", icon: MessageSquare, desc: "Sending, timestamps, routing" },
   { id: "models", label: "Models & AI", icon: Bot, desc: "Provider, sovereign" },

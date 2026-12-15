@@ -57,7 +57,7 @@ const STATIC_FAQS: FAQItem[] = [
     id: "faq-free-tier",
     category: "pricing",
     question: "Is ShadowTalk AI free to use?",
-    answer: "Yes. ShadowTalk offers a generous free tier with daily message allocations, access to Groq Llama Turbo, tool triggers, and memory slots without requiring a credit card to get started.",
+    answer: "You can start free without an account: guest chat runs on the shared free tier with daily limits (reset at midnight UTC), and small on-device WebGPU models (0.5B–1B) are free and unlimited, even offline.",
   },
   {
     id: "faq-byok",
@@ -87,13 +87,13 @@ const STATIC_FAQS: FAQItem[] = [
     id: "faq-pricing-tiers",
     category: "pricing",
     question: "What does ShadowTalk AI cost?",
-    answer: "Nothing. ShadowTalk AI is free to use. Bring your own AI provider API key and choose your preferred models. Your provider may charge separately for API usage. There are no paid tiers, no subscriptions, and no feature locks.",
+    answer: "The free tier costs nothing: instant guest chat with daily shared limits, plus free unlimited 0.5B–1B on-device WebGPU models. Founder Lifetime is a single one-time payment (no subscription) that unlocks unlimited 16+ provider BYOK at cost, Deep Research, Artifacts & Canvas, 3B/Coder models, the Hybrid Router, AES-256-GCM Private Mode, the Stealth Kill Switch, the agentic IDE and unlimited Workspaces.",
   },
   {
     id: "faq-refund-policy",
     category: "pricing",
     question: "Can I get a refund if I am not satisfied?",
-    answer: "There is nothing to refund: ShadowTalk AI does not charge for access and does not collect payments. If you use your own AI provider API key (BYOK), that provider bills you directly — refund questions go to your provider.",
+    answer: "The free tier collects no payments, so there is nothing to refund there. Founder Lifetime is a one-time purchase covered by its purchase terms — contact support. If you use your own AI provider API key (BYOK), that provider bills you directly — refund questions go to your provider.",
   },
   {
     id: "faq-who-built",

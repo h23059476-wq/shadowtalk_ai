@@ -47,13 +47,13 @@ export function getUpgradeNudgeSubline(
 }
 
 export const FREE_TIER_MARKETING = {
-  title: "Free to use — everything included",
-  hook: "No subscription, no credit card. Bring your own AI provider API key and choose your preferred models.",
-  cta: "How free access works →",
+  title: "Free to start — Founder Lifetime for the full stack",
+  hook: "Instant guest chat with daily shared limits and offline on-device models. One one-time Founder Lifetime payment unlocks unlimited BYOK, Deep Research, Artifacts & Canvas and the agentic IDE.",
+  cta: "Compare Free & Founder Lifetime →",
 } as const;
 
 export const PRICING_PAGE_HOOK =
-  "Free to use — no subscriptions, no checkout. Bring your own AI provider API key; your provider bills you directly for API usage.";
+  "Free tier: guest chat with daily shared limits plus 0.5B–1B on-device WebGPU models. Founder Lifetime: one one-time payment — unlimited 16+ provider BYOK at cost, Deep Research, Artifacts & Canvas, 3B/Coder models, the Hybrid Router, Private Mode, the Kill Switch, /ide and unlimited Workspaces. No subscription.";
 
 export const COMMUNITY_MARKETING = {
   title: "Building in public",
@@ -71,7 +71,7 @@ export const PROACTIVE_MARKETING = {
 export const CHAT_LIMIT_TOAST = {
   title: "Daily free limit reached",
   description:
-    "Free shared AI is capped at 100 requests/day. Add your own AI provider API key (BYOK) in Settings → Personalization → BYOK for unlimited messages. Limits reset at midnight UTC.",
+    "The shared free tier is capped at 100 requests/day so it stays fast for everyone — limits reset at midnight UTC. Small on-device WebGPU models are always free and unlimited, or one Founder Lifetime payment removes shared-tier caps.",
 } as const;
 
 export const PROOF_BAR_LABEL = "Verify before you buy:";

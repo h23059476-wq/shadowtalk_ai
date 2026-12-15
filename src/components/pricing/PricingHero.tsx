@@ -19,7 +19,7 @@ const PricingHero = () => {
           className="inline-flex items-center gap-2 glass-subtle rounded-full px-4 py-2 mb-6 border border-primary/20"
         >
           <Star className="h-4 w-4 text-primary" />
-          <span className="text-xs sm:text-sm font-medium text-muted-foreground">Free access — no subscription</span>
+          <span className="text-xs sm:text-sm font-medium text-muted-foreground">Free to start — Founder Lifetime for everything</span>
         </motion.div>
 
         <motion.h1
@@ -28,8 +28,8 @@ const PricingHero = () => {
           variants={heroTitleVariants(profile)}
           className="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight leading-[1.1] mb-5"
         >
-          Free to use.{" "}
-          <span className="gradient-text block sm:inline mt-1 sm:mt-0">You bring the key.</span>
+          Free to start.{" "}
+          <span className="gradient-text block sm:inline mt-1 sm:mt-0">Founder Lifetime for the rest.</span>
         </motion.h1>
 
         <motion.p
@@ -39,9 +39,10 @@ const PricingHero = () => {
           variants={variants.fadeSlideUp}
           className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed mb-8"
         >
-          ShadowTalk AI is free to use. Bring your own AI provider API key and
-          choose your preferred models. Your provider may charge separately for
-          API usage.
+          Start free — instant guest chat with daily shared limits and
+          on-device WebGPU models that run offline. One one-time Founder
+          Lifetime payment unlocks unlimited 16+ provider BYOK, Deep Research,
+          Artifacts & Canvas, the Hybrid Router, Private Mode and the IDE.
         </motion.p>
 
         <motion.div

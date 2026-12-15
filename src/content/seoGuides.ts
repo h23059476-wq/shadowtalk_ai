@@ -541,9 +541,9 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
   "free-ai-chat": {
     slug: "free-ai-chat",
     breadcrumb: "Free AI chat",
-    h1: "Free AI chat that's actually free — no card, no markup, no feature locks",
+    h1: "Free AI chat that's actually free — no card, no markup, one optional lifetime unlock",
     definition:
-      "ShadowTalk AI is a free AI chat workspace with no subscription, no paywalled features and no credit card: the on-device model costs nothing to run, cloud chat is free within shared-tier daily limits, and if you bring your own API key (BYOK) you pay your provider directly at cost — ShadowTalk adds no markup and does not resell inference. And because the model runs in your browser, the free tier works offline too.",
+      "ShadowTalk AI starts free with no account and no credit card: instant guest chat within daily shared limits, and the small on-device WebGPU model costs nothing to run — even offline. If you bring your own API key (BYOK) you pay your provider directly at cost — ShadowTalk adds no markup and does not resell inference. One optional one-time Founder Lifetime payment removes the shared-tier caps and unlocks the full agentic stack.",
     intro:
       "Almost every 'free AI chat' lands you on a metered tier: caps that tighten, features reserved for subscribers, and free conversations that may be used for training. This page explains what free actually means in ShadowTalk — what costs nothing, what you'd ever pay for and why, and where the honest limits sit.",
     sections: [
@@ -572,30 +572,37 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
             ],
             [
               "ShadowTalk AI",
-              "The whole workspace, the on-device model and a shared cloud tier",
+              "Guest chat, the on-device model and a shared cloud tier",
               "Heavy BYOK cloud use passes your provider's API price straight through — at cost, with no markup",
             ],
           ],
         },
       },
       {
-        heading: "The three free tiers inside ShadowTalk",
+        heading: "The free layers inside ShadowTalk",
         paragraphs: [
           "One workspace, three ways to chat for nothing — each with its limits stated in public:",
         ],
         bullets: [
-          "On-device model: runs on your GPU via WebGPU, costs nothing forever, zero network egress after the one-time download (300MB-2.6GB depending on device tier)",
-          "Shared free tier: cloud chat within daily limits, no key needed — honest fine print: free shared-mode requests transit ShadowTalk's server, and default chats are stored server-side unless Private Mode is on",
+          "On-device model: runs on your GPU via WebGPU, free and unlimited with zero network egress after the one-time download (300MB-2.6GB depending on device tier)",
+          "Shared free tier: instant guest cloud chat within daily limits, no key needed — honest fine print: free shared-mode requests transit ShadowTalk's server, and default chats are stored server-side unless Private Mode is on",
           "BYOK: paste a key from any of 16+ providers (OpenAI, Anthropic, Google, Groq, DeepSeek, OpenRouter and more); requests go browser-to-provider and your provider may charge for API usage — at their price, not inflated",
         ],
       },
       {
-        heading: "What you never pay for",
+        heading: "What the free tier includes",
         bullets: [
-          "The workspace itself: multi-model chat, tools, streaming and mission control",
-          "Deep research with citations and the agentic IDE",
-          "Sync across devices, the offline queue, and encrypted Private Mode (AES-256-GCM when you switch it on)",
-          "No feature locks: nothing on this list is gated behind a plan",
+          "The workspace itself: multi-model chat, streaming, the prompt library and the offline queue",
+          "Small on-device WebGPU models (0.5B–1B) — free and unlimited, even offline",
+          "Cloud chat within daily shared limits, resetting at midnight UTC",
+        ],
+      },
+      {
+        heading: "What Founder Lifetime adds — one payment, not a subscription",
+        bullets: [
+          "Unlimited 16+ provider BYOK at provider cost, plus Deep Research with citations",
+          "Artifacts & Canvas, 3B/Coder-class on-device models, and the Hybrid Router",
+          "AES-256-GCM Private Mode, the Stealth Kill Switch, the agentic /ide studio and unlimited Workspaces",
         ],
       },
       {
@@ -618,7 +625,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         question: "Is ShadowTalk AI really free, or free like a trial?",
         answer:
-          "Really free — there is no paid tier to upgrade to. The workspace, deep research, voice dictation, the IDE, sync and the on-device model are all free. The only possible cost is your own provider's API price if you bring a key and use it heavily, and that goes directly to the provider.",
+          "The free tier is genuinely free — no trial clock, no card: guest chat runs within daily shared limits, the small on-device WebGPU model is free and unlimited, and the workspace never nags you to pay. If you want the uncapped stack (unlimited BYOK, Deep Research, Artifacts & Canvas, 3B/Coder models, Private Mode, the IDE), Founder Lifetime is a single one-time payment — not a subscription.",
       },
       {
         question: "What's the catch with the free shared tier?",

@@ -34,7 +34,7 @@ export const BRAND = {
   heroHeadline: ["Don't just get an answer.", "Get it done."],
   heroSubtitle:
     "ShadowTalk turns ideas into actions through agentic workflows.",
-  heroBadge: "Free to use · No card · Works without internet",
+  heroBadge: "Free to start · Founder Lifetime for everything · Works without internet",
 } as const;
 
 /** Section headlines & subcopy for the home page */
@@ -58,10 +58,10 @@ export const LANDING_COPY = {
       "Marketplace agents, IDE, research, presentations, and optional on-device models — listed in /docs, shipped in product.",
   },
   pricing: {
-    badge: "Free access",
-    title: ["Free to use.", "You bring the key."],
+    badge: "Free & Founder Lifetime",
+    title: ["Free to start.", "Founder Lifetime for the rest."],
     subtitle:
-      "ShadowTalk AI is free to use. Bring your own AI provider API key and choose your preferred models — your provider may charge separately for API usage.",
+      "Free: instant guest chat with daily shared limits and offline on-device models. Founder Lifetime: one one-time payment unlocks unlimited 16+ provider BYOK at cost, Deep Research, Artifacts & Canvas, 3B/Coder models, the Hybrid Router, Private Mode and the IDE — no subscription.",
   },
   testimonials: {
     badge: "How early users work",

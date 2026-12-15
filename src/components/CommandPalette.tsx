@@ -14,8 +14,6 @@ import {
   Sparkles,
   BarChart3,
   Brain,
-  UserCircle,
-  Share2,
   Search as SearchIcon,
   ShieldCheck,
   Shield,
@@ -27,7 +25,6 @@ import {
   CreditCard,
   KeyRound,
   LogIn,
-  Palette,
   BookOpen,
   Newspaper,
   Globe,
@@ -115,15 +112,6 @@ export const pages: PageEntry[] = [
     desc: "In-browser agentic IDE for React and vanilla JS projects",
     group: "Product",
     keywords: ["ide", "code", "editor", "react", "projects", "development"],
-  },
-  {
-    name: "Public Shadow Twin Chat",
-    href: "/t/demo",
-    icon: Share2,
-    desc: "Shareable public interactive twin chat interface for visitors",
-    group: "Product",
-    badge: "Shareable",
-    keywords: ["twin", "public", "share", "interactive", "demo"],
   },
   {
     name: "Downloads",
@@ -448,9 +436,9 @@ export const pages: PageEntry[] = [
     name: "Frequently Asked Questions (FAQ)",
     href: "/faq",
     icon: HelpCircle,
-    desc: "Verified answers regarding models, privacy, missions & founder",
+    desc: "Verified answers regarding models, privacy, pricing & founder",
     group: "Support",
-    keywords: ["faq", "questions", "answers", "missions", "billing", "founder"],
+    keywords: ["faq", "questions", "answers", "pricing", "billing", "founder"],
   },
   {
     name: "Contact Us & Support",
@@ -508,14 +496,6 @@ export const pages: PageEntry[] = [
 
   // === Workspace (in-app surfaces) ===
   {
-    name: "Shadow Twin Persona Settings",
-    href: "/shadow-twin",
-    icon: UserCircle,
-    desc: "Configure personalized AI twin persona, knowledge & voice tone",
-    group: "Workspace",
-    keywords: ["twin", "persona", "clone", "voice", "knowledge"],
-  },
-  {
     name: "User Profile",
     href: "/profile",
     icon: User,
@@ -530,14 +510,6 @@ export const pages: PageEntry[] = [
     desc: "Theme styling, stealth mode, local storage & notifications",
     group: "Workspace",
     keywords: ["settings", "preferences", "dark", "stealth", "storage"],
-  },
-  {
-    name: "Appearance Studio",
-    href: "/themes",
-    icon: Palette,
-    desc: "100+ curated themes, favorites and a visual custom theme designer",
-    group: "Workspace",
-    keywords: ["themes", "appearance", "colors", "designer", "dark", "light", "styling"],
   },
   {
     name: "Sign In & Security",

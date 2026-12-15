@@ -22,10 +22,8 @@ import { ProfileLoading } from "@/components/profile/ProfileLoading";
 import { useSettingsMotion } from "@/hooks/useSettingsMotion";
 import { useProfileSectionNav } from "@/hooks/useProfileSectionNav";
 import type { ProfileTabId } from "@/lib/profileTypes";
-import ReferralProgram from "@/components/ReferralProgram";
 // Free-access transition: `PLAN_DETAILS` import from `@/lib/stripe` removed.
 // See docs/audit/CLAIMS_REALITY_REPORT.md P1-1, P2-2.
-import { MissionValueDashboard } from "@/components/MissionValueDashboard";
 import { UsageHistoryTable } from "@/components/UsageHistoryTable";
 import { CreditEmptyPrompt } from "@/components/CreditEmptyPrompt";
 import { useShadowCredits } from "@/hooks/useShadowCredits";
@@ -399,11 +397,6 @@ const ProfilePage = () => {
                 title="Your account"
               />
 
-              {!creditsLoading && balance && (
-                <motion.div variants={staggerItem} initial="hidden" animate="visible" className="mb-6">
-                  <MissionValueDashboard transactions={transactions} balance={balance.balance} />
-                </motion.div>
-              )}
               {!creditsLoading && balance && balance.balance <= 0 && (
                 <motion.div variants={staggerItem} initial="hidden" animate="visible" className="mb-6">
                   <CreditEmptyPrompt transactions={transactions} />
@@ -586,7 +579,7 @@ const ProfilePage = () => {
                         Manage your AI provider keys
                       </Button>
                       <Button onClick={() => navigate("/pricing")} variant="ghost" className="w-full">
-                        How free access works
+                        See Free &amp; Founder Lifetime plans
                       </Button>
                     </div>
                   </div>
@@ -596,8 +589,6 @@ const ProfilePage = () => {
               {!creditsLoading && transactions.length > 0 && (
                 <UsageHistoryTable transactions={transactions} />
               )}
-
-              <ReferralProgram />
             </motion.div>
                   )}
                 </motion.div>

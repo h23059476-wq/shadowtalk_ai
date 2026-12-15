@@ -20,6 +20,7 @@ interface ChatSidebarNavListProps {
 /** Per-route liquid tint (rgb triplet) — matches the landing nav language */
 const NAV_TINTS: Record<string, string> = {
   "/chatbot": "34 211 238", // cyan
+  "/ide": "34 197 94", // green — agentic IDE pillar
   "/prompt-library": "192 132 252", // purple
   "/home": "52 211 153", // emerald
   "/shadow-twin": "129 140 248", // indigo

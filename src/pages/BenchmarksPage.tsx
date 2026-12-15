@@ -5,19 +5,16 @@ import { BENCHMARKS, BENCHMARK_CATEGORIES, type Benchmark } from "@/lib/benchmar
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Share2, ArrowRight, Sparkles, Zap, Clock } from "lucide-react";
+import { ArrowRight, Sparkles, Zap, Clock } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { trackShadowTalkEvent } from "@/lib/analyticsEventTracker";
 import { stagePromptPrefill } from "@/lib/promptPrefill";
-import { ShareConsensusResult, type ConsensusPayload } from "@/components/growth/ShareConsensusResult";
 
 /**
  * Public /benchmarks page — pre-loaded side-by-side model comparisons.
  *
  * Each benchmark renders as a read-only multi-model canvas demo so visitors
- * can see the value of the canvas before signing up. Includes a "Share"
- * button on each demo so visitors can export the comparison as a PNG (with
- * the "Powered by ShadowTalk AI" footer) — viral loop fuel.
+ * can see the value of the canvas before signing up.
  */
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -32,17 +29,6 @@ const CATEGORY_COLORS: Record<string, string> = {
 function BenchmarkCard({ benchmark }: { benchmark: Benchmark }) {
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
-
-  const consensusPayload: ConsensusPayload = {
-    prompt: benchmark.prompt,
-    responses: benchmark.responses.map((r) => ({
-      model: r.model,
-      provider: r.provider,
-      response: r.response,
-      latencyMs: r.latencyMs,
-    })),
-    timestamp: new Date().toISOString(),
-  };
 
   const handleTryInWorkspace = () => {
     trackShadowTalkEvent("benchmarks_try_in_workspace", { benchmark: benchmark.slug });
@@ -72,7 +58,6 @@ function BenchmarkCard({ benchmark }: { benchmark: Benchmark }) {
             <CardTitle className="text-base sm:text-lg leading-tight">{benchmark.title}</CardTitle>
             <CardDescription className="text-xs mt-1.5">{benchmark.summary}</CardDescription>
           </div>
-          <ShareConsensusResult payload={consensusPayload} compact />
         </div>
       </CardHeader>
       <CardContent className="pt-0 space-y-3">

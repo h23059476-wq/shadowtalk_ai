@@ -86,14 +86,6 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     category: "ai",
   },
   {
-    command: "/strategy",
-    label: "Strategy Agent",
-    description: "Run the business strategy agent (SWOT, GTM, financials).",
-    example: "/strategy for a B2B SaaS targeting dental clinics",
-    icon: "TrendingUp",
-    category: "ai",
-  },
-  {
     command: "/calc",
     label: "Calculator",
     description: "Evaluate a math expression.",

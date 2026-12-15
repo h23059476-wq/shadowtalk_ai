@@ -16,17 +16,18 @@ export function FreeTierLimitsStrip({ className = "", showUpgradeLink = true }: 
       <div className="flex items-start gap-2 min-w-0">
         <Info className="h-4 w-4 shrink-0 text-primary mt-0.5" aria-hidden />
         <div className="min-w-0">
-          <p className="text-foreground/90 font-medium">Free to use — no subscription, no credit card</p>
+          <p className="text-foreground/90 font-medium">Free to start — Founder Lifetime for the full stack</p>
           <p>
-            ShadowTalk AI is free to use. Bring your own AI provider API key and
-            choose your preferred models. Your provider may charge separately for
-            API usage.
+            Guest chat works instantly with daily shared limits, and 0.5B–1B
+            on-device models run offline in your browser. One one-time Founder
+            Lifetime payment unlocks unlimited BYOK, Deep Research,
+            Artifacts & Canvas, 3B/Coder models, Private Mode and the IDE.
           </p>
         </div>
       </div>
       {showUpgradeLink && (
         <Link to="/pricing" className="shrink-0 text-primary font-medium hover:underline sm:ml-auto">
-          How free access works →
+          Compare Free & Founder Lifetime →
         </Link>
       )}
     </div>

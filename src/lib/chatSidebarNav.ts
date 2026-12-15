@@ -2,13 +2,12 @@ import type { LucideIcon } from "lucide-react";
 import {
   Home,
   MessageSquare,
-  Brain,
-  Palette,
   BookOpen,
   User,
   Settings,
   CircleDollarSign,
   LibraryBig,
+  Code2,
 } from "lucide-react";
 
 export interface ChatSidebarNavItem {
@@ -22,14 +21,13 @@ export interface ChatSidebarNavItem {
 }
 
 export const CHAT_SIDEBAR_NAV: ChatSidebarNavItem[] = [
-  // Workspace section
+  // Workspace section — the five core pillars first
   { label: "Chatbot", icon: MessageSquare, to: "/chatbot", end: true, section: "workspace" },
+  { label: "IDE", icon: Code2, to: "/ide", end: true, section: "workspace" },
   { label: "Prompt Library", icon: LibraryBig, to: "/prompt-library", end: true, section: "workspace" },
   { label: "Home", icon: Home, to: "/home", end: true, section: "workspace" },
 
   // Explore section — only real pages
-  { label: "Shadow Twin", icon: Brain, to: "/shadow-twin", section: "explore" },
-  { label: "Appearance", icon: Palette, to: "/themes", section: "explore", badge: "NEW" },
   { label: "Settings", icon: Settings, to: "/settings", section: "explore" },
   { label: "Pricing", icon: CircleDollarSign, to: "/pricing", section: "explore" },
   { label: "Docs", icon: BookOpen, to: "/docs", section: "explore" },

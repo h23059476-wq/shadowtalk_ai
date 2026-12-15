@@ -127,15 +127,15 @@ const HeroSection = () => {
 
           <div className="mb-3 w-full max-w-2xl mx-auto px-2">
             <div className="glass-subtle rounded-xl border border-success/25 bg-success/5 px-4 py-2.5 text-sm sm:text-center">
-              <span className="font-semibold text-success">Free access:</span>
-              <span className="text-muted-foreground"> every feature, no subscriptions, no credit card. </span>
-              <span className="text-muted-foreground">Bring your own AI provider key and go.</span>
+              <span className="font-semibold text-success">Free to start:</span>
+              <span className="text-muted-foreground"> instant guest chat, daily shared limits, and on-device models — no signup. </span>
+              <span className="text-muted-foreground">Founder Lifetime unlocks the full stack with one payment.</span>
             </div>
           </div>
 
           <div className="mb-3 w-full max-w-2xl mx-auto px-2">
             <div className="glass-subtle rounded-xl border border-primary/20 bg-primary/5 px-4 py-2 text-xs sm:text-center text-muted-foreground">
-              Free is actually free: no credit card, no blocked tools, no subscription. Bring your own AI provider key and go.
+              BYOK passes your provider's prices through at cost — no ShadowTalk proxy, no markup, no reselling.
             </div>
           </div>
 
@@ -212,7 +212,7 @@ const HeroSection = () => {
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-2">
             {[
               { label: "Anonymous AI", href: "/anonymous-ai" },
-              { label: "AI Strategy Consultant", href: "/ai-strategy-consultant" },
+              { label: "Offline AI Chat", href: "/offline-ai-chat" },
               { label: "Multilingual AI", href: "/multilingual-ai" },
               { label: "Best AI non-English", href: "/best-ai-non-english" },
               { label: "GEO Docs", href: "/docs/geos" },
@@ -228,7 +228,7 @@ const HeroSection = () => {
           </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-2">
-            {["🤖 Agentic missions", "⚡ Tool orchestration", "🎙️ Text-to-Speech", "⚡ Ultra-Low Latency Turbo"].map(
+            {["🤖 Guest chat — no signup", "🔑 16+ provider BYOK", "📶 Offline WebGPU models", "🔒 AES-256 Private Mode", "🛠️ Agentic IDE"].map(
               (badge) => (
                 <div
                   key={badge}

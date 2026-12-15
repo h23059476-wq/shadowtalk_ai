@@ -15,8 +15,8 @@ export const PROOF_LINKS = [
 ] as const;
 
 export const PRICING_TRANSPARENCY = {
-  cancel: "There is nothing to cancel — ShadowTalk AI is free to use with no subscriptions.",
-  refund: "No payments are collected, so there is nothing to refund. Provider API charges are billed by your provider.",
+  cancel: "The free tier has no subscription to cancel. Founder Lifetime is a single one-time payment — no recurring billing.",
+  refund: "Refund policy: the free tier collects no payments, and Founder Lifetime is covered by its one-time-purchase terms. Provider API charges are billed by your provider.",
   data:
     "Cloud chat uses our servers; the encrypted vault, and optional on-device models keep sensitive work under your control.",
   privacyLinks: [
@@ -28,13 +28,13 @@ export const PRICING_TRANSPARENCY = {
 } as const;
 
 export function getFreeTierSummary(): string {
-  return `Free: every feature included — no subscription, no credit card. Bring your own AI provider API key.`;
+  return `Free: instant guest chat with daily shared limits and free unlimited small on-device WebGPU models. Founder Lifetime: one one-time payment for the full stack.`;
 }
 
 export function getPaidTierOneLiner(plan: "pro" | "premium" | "elite" = "premium"): string {
-  // Free access transition: there are no paid tiers anymore.
+  // Free-access transition: the only paid offering is the Founder Lifetime one-time purchase.
   void plan;
-  return "There are no paid tiers — ShadowTalk AI is free to use. Your AI provider may charge separately for API usage.";
+  return "One one-time Founder Lifetime payment unlocks the full stack — there is no subscription. BYOK passes your provider's prices through at cost.";
 }
 
 /** Honest usage copy — no fake scarcity */
@@ -50,9 +50,9 @@ export function getHonestLimitSubline(used: number, limit: number): string {
   if (limit === Infinity) return "";
   const remaining = Math.max(0, limit - used);
   if (remaining === 0) {
-    return "Limits reset at midnight UTC. Upgrade for unlimited messages, or continue tomorrow on Free.";
+    return "Limits reset at midnight UTC. Small on-device models stay free and unlimited — or one Founder Lifetime payment removes shared-tier caps.";
   }
-  return `Free tier includes ${limit} messages per day. See pricing for unlimited access — no hidden fees.`;
+  return `Free tier includes ${limit} messages per day. See pricing for the Founder Lifetime upgrade — no subscription.`;
 }
 
 export const REFERRAL_ETHICS = {

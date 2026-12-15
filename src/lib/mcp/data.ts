@@ -13,7 +13,7 @@ export const PRODUCT = {
   website: "https://www.shadowtalk-ai.com",
   founder: "Zain Ahmed Fahad Patel (Karachi, Pakistan)",
   freeTier:
-    "Free tier with no credit card: 5,000 chat messages, 20 image generations, 20 document generations, 5 deep-research tasks.",
+    "Free tier: instant guest chat with daily shared limits (100 requests/day shared between chat and images) and free unlimited small on-device WebGPU models.",
   privacy:
     "Privacy-first: client-side encryption, local-first storage, and optional offline models so normal chat can run fully on-device.",
 };
@@ -23,26 +23,22 @@ export const PLANS: PlanInfo[] = [
     name: "Free",
     price: "$0",
     highlights: [
-      "5,000 chat messages",
-      "20 image + 20 document generations",
-      "5 deep-research tasks",
+      "Instant guest chat — no account",
+      "Daily shared limits (reset midnight UTC)",
+      "0.5B–1B on-device WebGPU models, unlimited & offline",
       "No credit card required",
     ],
   },
   {
-    name: "Pro",
-    price: "$0",
-    highlights: ["Higher limits", "Priority routing", "Full tool suite"],
-  },
-  {
-    name: "Premium",
-    price: "$0",
-    highlights: ["Advanced automation", "Advanced research", "Creative Studio"],
-  },
-  {
-    name: "Elite",
-    price: "$0",
-    highlights: ["Maximum limits", "Enterprise features", "Priority support"],
+    name: "Founder Lifetime",
+    price: "One-time",
+    highlights: [
+      "Unlimited 16+ provider BYOK at provider cost",
+      "Deep Research, Artifacts & Canvas, Hybrid Router",
+      "3B/Coder on-device models",
+      "AES-256-GCM Private Mode + Stealth Kill Switch",
+      "Agentic IDE and unlimited Workspaces",
+    ],
   },
 ];
 

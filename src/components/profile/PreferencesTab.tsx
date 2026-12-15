@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Settings, Globe, Palette, Monitor, Moon, Sun, Volume2 } from "lucide-react";
+import { Settings, Globe, Palette, Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { DesktopAppSettings } from "@/components/desktop/DesktopAppSettings";
 import { AutoImproveInsights } from "@/components/autoImprove/AutoImproveInsights";
@@ -10,8 +10,6 @@ import { isLearningEnabled, setLearningEnabled } from "@/lib/autoImprove/learnin
 import {
   getUiCompactMode,
   setUiCompactMode,
-  getUiSoundEnabled,
-  setUiSoundEnabled,
   getUiLanguage,
   setUiLanguage,
 } from "@/lib/profilePreferences";
@@ -20,7 +18,6 @@ import { SettingsStagger } from "@/components/settings/SettingsStagger";
 
 export const PreferencesTab = () => {
   const { theme, setTheme } = useTheme();
-  const [soundEnabled, setSoundEnabled] = useState(() => getUiSoundEnabled());
   const [compactMode, setCompactMode] = useState(() => getUiCompactMode());
   const [language, setLanguage] = useState(() => getUiLanguage());
   const [learningEnabled, setLearningEnabledState] = useState(isLearningEnabled());
@@ -104,25 +101,6 @@ export const PreferencesTab = () => {
               onCheckedChange={(v) => {
                 setCompactMode(v);
                 setUiCompactMode(v);
-              }}
-            />
-          </div>
-
-          <div className="flex items-center justify-between p-4 rounded-xl hover:bg-muted/30 transition-colors">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/10">
-                <Volume2 className="h-4 w-4 text-primary" />
-              </div>
-              <div>
-                <p className="font-medium text-sm">Sound Effects</p>
-                <p className="text-xs text-muted-foreground">Play sounds for notifications and actions</p>
-              </div>
-            </div>
-            <Switch
-              checked={soundEnabled}
-              onCheckedChange={(v) => {
-                setSoundEnabled(v);
-                setUiSoundEnabled(v);
               }}
             />
           </div>

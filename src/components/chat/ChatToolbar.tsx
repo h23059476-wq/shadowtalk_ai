@@ -3,7 +3,6 @@ import { motion } from "framer-motion";
 import { MessageSquarePlus, History, Eraser, Trash2, Settings } from "lucide-react";
 import { ChatEncryptionToggle } from "@/components/chat/ChatEncryptionToggle";
 
-import { HardwareTurboBadge } from "@/components/chat/HardwareTurboBadge";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useSettingsMotion } from "@/hooks/useSettingsMotion";
@@ -64,9 +63,6 @@ function ChatToolbarInner({
       >
 
 
-        <div className="hidden sm:block">
-          <HardwareTurboBadge />
-        </div>
         <div className="ml-auto flex items-center gap-1 shrink-0">
         {onEnableEncryption && onDisableEncryption && (
           <ChatEncryptionToggle

@@ -59,7 +59,10 @@ async function readAll(db: IDBDatabase, store: string): Promise<Record<string, u
 describe("carryGuestDataToAccount", () => {
   beforeEach(() => {
     localStorage.clear();
-    indexedDB = new IDBFactory(); // fresh DB per test
+    // Fresh fake-indexeddb instance per test — replacing the global is the
+    // documented reset pattern for the happy-dom test environment.
+    // eslint-disable-next-line no-global-assign
+    indexedDB = new IDBFactory();
   });
 
   it("carries uid-scoped localStorage keys to the account uid (copy-if-missing)", async () => {

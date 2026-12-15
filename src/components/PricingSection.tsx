@@ -9,28 +9,27 @@ import { LANDING_COPY } from "@/lib/brand";
 import { useLandingMotion } from "@/hooks/use-landing-motion";
 import LandingSectionHeader from "@/components/landing/LandingSectionHeader";
 import LandingAmbientOrb from "@/components/landing/LandingAmbientOrb";
-import FreeTierLimitsStrip from "@/components/growth/FreeTierLimitsStrip";
 
-const FREE_ACCESS_POINTS = [
+const PRICING_POINTS = [
   {
     icon: Wallet,
-    title: "No subscription, no credit card",
-    body: "Every feature of the workspace is included with a free account. There are no plans or tiers to compare.",
+    title: "Free — chat instantly",
+    body: "Open the workspace and chat as a guest — no signup, no card. Daily shared limits reset at midnight UTC, and 0.5B–1B on-device models run offline in your browser via WebGPU.",
   },
   {
     icon: KeyRound,
-    title: "Bring your own AI provider key",
-    body: "Connect your preferred AI provider with your own API key and pick the models you want — you stay in control.",
+    title: "BYOK at provider cost",
+    body: "Connect any of 16+ providers with your own API key — browser-direct, with no ShadowTalk proxy and no markup on your provider's prices.",
   },
   {
     icon: Sparkles,
-    title: "Chat, missions, research, and more",
-    body: "Agentic chat, Mission Control, deep research, documents, IDE, and 30+ tools are all part of free access.",
+    title: "Founder Lifetime — one payment",
+    body: "One payment unlocks everything, forever: unlimited BYOK, Deep Research, Artifacts & Canvas, 3B/Coder on-device models, the Hybrid Router, and unlimited Workspaces.",
   },
   {
     icon: ShieldCheck,
-    title: "Provider costs stay transparent",
-    body: "Your AI provider may charge separately for API usage — billed by them, never mark-up by us.",
+    title: "Private by default",
+    body: "Founder Lifetime includes AES-256-GCM Private Mode (encrypt-or-null storage) and the Stealth Kill Switch — a one-tap emergency wipe that hides and clears local traces.",
   },
 ];
 
@@ -51,7 +50,6 @@ const PricingSection = () => {
       />
 
       <div className="container mx-auto px-4 relative z-10">
-        <FreeTierLimitsStrip className="mb-8 max-w-3xl mx-auto" />
         <LandingSectionHeader
           badge={LANDING_COPY.pricing.badge}
           badgeIcon={Star}
@@ -66,7 +64,7 @@ const PricingSection = () => {
         />
 
         <div className="grid gap-4 sm:grid-cols-2 max-w-4xl mx-auto">
-          {FREE_ACCESS_POINTS.map((point) => (
+          {PRICING_POINTS.map((point) => (
             <Card key={point.title} className="border-border/60">
               <CardContent className="p-6">
                 <point.icon className="h-5 w-5 text-primary mb-3" aria-hidden />
@@ -82,9 +80,9 @@ const PricingSection = () => {
             <Link to="/chatbot">Start using ShadowTalk free</Link>
           </Button>
           <p className="text-xs text-muted-foreground mt-3 max-w-md mx-auto">
-            ShadowTalk AI is free to use. Bring your own AI provider API key and
-            choose your preferred models. Your provider may charge separately for
-            API usage.
+            Free covers guest chat with daily shared limits and small on-device
+            models. Founder Lifetime is a single one-time payment — no
+            subscription, ever.
           </p>
         </div>
       </div>

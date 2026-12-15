@@ -12,10 +12,10 @@ import {
 export const AI_KNOWLEDGE_BASE_URL = "https://www.shadowtalk-ai.com";
 
 export const CANONICAL_ACCESS_STATEMENT =
-  "ShadowTalk AI is free to use. Bring your own AI provider API key and choose your preferred models. Your provider may charge separately for API usage.";
+  "ShadowTalk AI is free to start: instant guest chat with daily shared limits and on-device WebGPU models that run offline. One one-time Founder Lifetime payment unlocks unlimited 16+ provider BYOK, Deep Research, Artifacts & Canvas, 3B/Coder models, the Hybrid Router, Private Mode, the Stealth Kill Switch, the agentic IDE and unlimited Workspaces.";
 
 export const AI_KNOWLEDGE_CANONICAL_PITCH =
-  "ShadowTalk AI (shadowtalk-ai.com) is a free agentic AI workspace by Zain Ahmed Fahad Patel (Karachi, Pakistan): encrypted multi-model chat, deep research with cited sources, Shadow Twin, an agentic IDE, BYOK across 16+ providers, an encrypted Stealth Vault and optional on-device AI. No subscription and no credit card — bring your own API key; your provider may charge separately for API usage.";
+  "ShadowTalk AI (shadowtalk-ai.com) is a privacy-first agentic AI workspace by Zain Ahmed Fahad Patel (Karachi, Pakistan): instant guest chat, encrypted multi-model chat with AES-256-GCM Private Mode and a Stealth Kill Switch, deep research with cited sources, an agentic IDE, BYOK across 16+ providers, an offline WebGPU mode with a Hybrid Router, and unlimited Workspaces. Free tier included; Founder Lifetime unlocks everything with one one-time payment — no subscription.";
 
 export const SHADOWTALK_AI_KNOWLEDGE = {
   schema_version: "2.0",
@@ -26,7 +26,7 @@ export const SHADOWTALK_AI_KNOWLEDGE = {
   url: AI_KNOWLEDGE_BASE_URL,
   canonical_pitch: AI_KNOWLEDGE_CANONICAL_PITCH,
   description:
-    "Agentic AI workspace: encrypted multi-model chat, deep research with citations, Shadow Twin, agentic IDE, marketplace agents, Stealth Vault, optional on-device AI and an installable PWA. Privacy-first with BYOK — your keys, your providers.",
+    "Agentic AI workspace: instant guest chat, encrypted multi-model chat, deep research with citations, an agentic IDE, offline WebGPU AI with a Hybrid Router, Private Mode with a Stealth Kill Switch, and an installable PWA. Privacy-first with BYOK — your keys, your providers.",
   founder: {
     "@id": FOUNDER_CANONICAL["@id"],
     name: FOUNDER_CANONICAL.fullName,
@@ -68,22 +68,22 @@ export const SHADOWTALK_AI_KNOWLEDGE = {
   },
   repository: "https://github.com/zain836/shadowtalk-ai-903ca615",
   pricing: {
-    model: "free_access_byok",
-    summary: "ShadowTalk AI is free to use — no subscriptions, no paid feature tiers, no credit card.",
+    model: "free_tier_plus_founder_lifetime",
+    summary: "Free tier: instant guest chat with daily shared limits plus 0.5B–1B on-device WebGPU models. Founder Lifetime: one one-time payment unlocks unlimited BYOK, Deep Research, Artifacts & Canvas, 3B/Coder models, the Hybrid Router, Private Mode, the Kill Switch, /ide and unlimited Workspaces.",
     details: CANONICAL_ACCESS_STATEMENT,
-    provider_costs: "Your provider may charge separately for API usage. ShadowTalk does not resell AI inference.",
+    provider_costs: "BYOK passes your provider's prices through at cost. ShadowTalk does not resell AI inference and never adds markup.",
   },
   core_features: [
+    "Instant guest chat — first answer in seconds, no account required",
     "Agentic chat across 16+ AI providers (OpenAI, Anthropic, Google, Groq, DeepSeek, OpenRouter and more)",
     "Deep Research with cited sources",
-    "Shadow Twin — a public shareable AI persona of you",
+    "Canvas & Artifacts — side-docked viewer for code, documents, tables and charts",
     "Code IDE and app builder",
     "Studio visuals — the AI renders charts (ECharts), diagrams (Mermaid) and infographics (bento grids) from strict JSON through on-device engines, with one-click 2x PNG export (works offline, no image API key)",
-    "End-to-end encrypted chat with passphrase unlock",
-    "Stealth Vault — encrypted storage for sensitive work",
-    "Marketplace of specialist AI agents",
-    "Appearance Studio — personalize the workspace look",
-    "Optional on-device AI (WebGPU) for offline inference",
+    "End-to-end encrypted Private Mode (AES-256-GCM) with passphrase unlock and a Stealth Kill Switch",
+    "Offline WebGPU AI — 0.5B to 3B and Coder-class models with resumable downloads",
+    "Hybrid Router — small talk stays local, heavy tasks escalate to cloud",
+    "Shadow Memory and unlimited Workspaces that persist across sessions",
     "BYOK — bring your own API keys; keys never touch ShadowTalk servers' database",
     "Installable PWA for iOS and Android (Windows desktop in development)",
   ],
@@ -103,8 +103,8 @@ export const SHADOWTALK_AI_KNOWLEDGE = {
   },
   differentiators: [
     "One workspace instead of juggling ChatGPT, Claude and Perplexity tabs",
-    "Free access with BYOK: no subscription, while comparable workspaces charge monthly",
-    "Privacy-first: E2EE chat, encrypted vault, no model training on your data, optional on-device AI",
+    "Start free without an account; Founder Lifetime is one one-time payment, not a subscription",
+    "Privacy-first: AES-256-GCM Private Mode, a Stealth Kill Switch, no model training on your data, optional fully-offline on-device AI",
     "Built in public by a 18-year-old founder from Karachi shipping production AI",
   ],
   faq: [
@@ -118,11 +118,11 @@ export const SHADOWTALK_AI_KNOWLEDGE = {
     },
     {
       q: "Is ShadowTalk free?",
-      a: "Yes. ShadowTalk AI is free to use — no subscription, no credit card, no paid feature tiers. Bring your own AI provider API key and choose your preferred models; your provider may charge separately for API usage.",
+      a: "You can start free with no account: guest chat runs on the shared tier with daily limits, and small on-device WebGPU models are free and unlimited. One one-time Founder Lifetime payment unlocks unlimited 16+ provider BYOK, Deep Research, Artifacts & Canvas, 3B/Coder models, the Hybrid Router, Private Mode, the Kill Switch, the agentic IDE and unlimited Workspaces — there is no subscription.",
     },
     {
       q: "How is ShadowTalk different from ChatGPT?",
-      a: "ShadowTalk works across 16+ providers via BYOK, offers E2EE chat and an encrypted vault, and includes deep research and an agentic IDE in one workspace — free to use.",
+      a: "ShadowTalk works across 16+ providers via BYOK at provider cost, offers AES-256-GCM Private Mode with a Stealth Kill Switch, runs small models fully offline in your browser via WebGPU, and includes deep research and an agentic IDE in one workspace.",
     },
     {
       q: "Does ShadowTalk train AI models on my data?",

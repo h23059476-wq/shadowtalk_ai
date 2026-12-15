@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useMemo, useState } from "react";
 import { getChatEnterToSend } from "@/lib/profilePreferences";
-import { Send, Mic, MicOff, Square, Sparkles, Volume2, Brain, ArrowUp, Globe, Lightbulb } from "lucide-react";
+import { Send, Mic, MicOff, Square, Sparkles, Volume2, ArrowUp, Globe, Lightbulb } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FileUpload } from "@/components/chat/FileUpload";
@@ -17,12 +17,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-import { useSoundEffects } from "@/hooks/useSoundEffects";
 import { SlashCommandMenu } from "@/components/chat/SlashCommandMenu";
 import type { SlashCommand } from "@/lib/slashCommands";
 import { usePromptAutocomplete } from "@/hooks/usePromptAutocomplete";
-import { buildInAppSharePayload, getViralShareLinks } from "@/lib/viralShare";
-import { ViralShareButton } from "@/components/chat/ViralShareButton";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 interface ChatInputProps {
@@ -50,10 +47,6 @@ interface ChatInputProps {
   onPromptAccept?: (value: string) => void;
   onPromptClear?: () => void;
   onSuggestionChange?: (suggestion: string) => void;
-  /** Whether Shadow Twin mode is active */
-  shadowTwinActive?: boolean;
-  /** Toggle Shadow Twin mode */
-  onToggleShadowTwin?: () => void;
   /** Whether image generation can run right now (BYOK image key or shared fallback). */
   imageReady?: boolean;
 }
@@ -83,8 +76,6 @@ const ChatInputInner = ({
   onPromptAccept,
   onPromptClear,
   onSuggestionChange,
-  shadowTwinActive = false,
-  onToggleShadowTwin,
   imageReady = true,
 }: ChatInputProps) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -104,8 +95,6 @@ const ChatInputInner = ({
     // Focus back to the textarea so the user can keep typing
     setTimeout(() => textareaRef.current?.focus(), 50);
   };
-  const { play } = useSoundEffects();
-
   const [isMultiLine, setIsMultiLine] = useState(false);
 
   // Fast auto-resize for composer textarea without layout thrashing
@@ -150,7 +139,6 @@ const ChatInputInner = ({
     }
     if (e.key === "Enter" && !e.shiftKey && getChatEnterToSend()) {
       e.preventDefault();
-      play('send');
       onSend();
       return;
     }
@@ -348,36 +336,13 @@ const ChatInputInner = ({
                     </Tooltip>
                   </TooltipProvider>
 
-                  {onToggleShadowTwin && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          onClick={onToggleShadowTwin}
-                          variant="ghost"
-                          size="icon"
-                          className={cn(
-                            "shadowtalk-composer__icon",
-                            shadowTwinActive && "shadowtalk-composer__icon--twin"
-                          )}
-                          aria-label={shadowTwinActive ? "Deactivate Shadow Twin" : "Activate Shadow Twin"}
-                          aria-pressed={shadowTwinActive}
-                        >
-                          <Brain className="h-4 w-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent side="top">
-                        {shadowTwinActive ? "Shadow Twin: ON" : "Shadow Twin"}
-                      </TooltipContent>
-                    </Tooltip>
-                  )}
-
                   {/* Enter-to-send hint — only while there is something to send */}
                   {canSend && !isLoading && (
                     <span className="shadowtalk-composer__kbd" aria-hidden="true">↵</span>
                   )}
 
                   <Button
-                    onClick={() => { play('send'); onSend(); }}
+                    onClick={onSend}
                     size="icon"
                     className="shadowtalk-composer__send"
                     disabled={!canSend || isLoading}
@@ -532,7 +497,7 @@ const ChatInputInner = ({
                 (message.trim() || selectedFile) &&
                 !isLoading && (
                   <Button
-                    onClick={() => { play('send'); onSend(); }}
+                    onClick={onSend}
                     size="icon"
                     className="h-9 w-9 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm transition-all disabled:opacity-40"
                     disabled={!message.trim() && !selectedFile}
@@ -553,7 +518,7 @@ const ChatInputInner = ({
               ) : (
                 <>
                   <Button
-                    onClick={() => { play('send'); onSend(); }}
+                    onClick={onSend}
                     size="icon"
                     className="h-9 w-9 rounded-full bg-white text-black hover:bg-white/90 shadow-lg transition-all duration-300 disabled:opacity-10 disabled:bg-white/5 disabled:text-white/20 hover:scale-105 active:scale-95"
                     disabled={!message.trim() && !selectedFile}
@@ -561,7 +526,6 @@ const ChatInputInner = ({
                   >
                     <Send className="h-4 w-4" />
                   </Button>
-                  <ViralShareButton />
                 </>
               )}
             </div>
