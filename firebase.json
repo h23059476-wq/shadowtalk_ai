@@ -34,7 +34,20 @@
     ],
     "headers": [
       {
-        "source": "/fonts/**",
+        "source": "**",
+        "headers": [
+          {
+            "key": "Cross-Origin-Opener-Policy",
+            "value": "same-origin-allow-popups"
+          },
+          {
+            "key": "Cross-Origin-Resource-Policy",
+            "value": "same-site"
+          }
+        ]
+      },
+      {
+        "source": "/computer",
         "headers": [
           {
             "key": "Cross-Origin-Opener-Policy",
@@ -43,7 +56,25 @@
           {
             "key": "Cross-Origin-Embedder-Policy",
             "value": "credentialless"
+          }
+        ]
+      },
+      {
+        "source": "/computer-frame.html",
+        "headers": [
+          {
+            "key": "Cross-Origin-Opener-Policy",
+            "value": "same-origin"
           },
+          {
+            "key": "Cross-Origin-Embedder-Policy",
+            "value": "credentialless"
+          }
+        ]
+      },
+      {
+        "source": "/fonts/**",
+        "headers": [
           {
             "key": "Cross-Origin-Resource-Policy",
             "value": "same-site"
@@ -58,37 +89,12 @@
         "source": "/docs/**",
         "headers": [
           {
-            "key": "Cross-Origin-Opener-Policy",
-            "value": "same-origin"
-          },
-          {
-            "key": "Cross-Origin-Embedder-Policy",
-            "value": "credentialless"
-          },
-          {
             "key": "Cross-Origin-Resource-Policy",
             "value": "same-site"
           },
           {
             "key": "Cache-Control",
             "value": "public, max-age=604800"
-          }
-        ]
-      },
-      {
-        "source": "**",
-        "headers": [
-          {
-            "key": "Cross-Origin-Opener-Policy",
-            "value": "same-origin"
-          },
-          {
-            "key": "Cross-Origin-Embedder-Policy",
-            "value": "credentialless"
-          },
-          {
-            "key": "Cross-Origin-Resource-Policy",
-            "value": "same-site"
           }
         ]
       },

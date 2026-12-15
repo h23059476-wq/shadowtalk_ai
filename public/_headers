@@ -1,20 +1,16 @@
-# Cloudflare Pages — response headers.
+# Cloudflare Pages / Netlify — header policy.
 #
-# COOP is `same-origin-allow-popups` site-wide: strict `same-origin` puts
-# cross-origin popups (the Firebase auth handler page used by
-# signInWithPopup) into a separate browsing context group with
-# window.opener === null, so the OAuth credential postMessage never reaches
-# the app and Google sign-in hangs forever. `same-origin-allow-popups` keeps
-# the opener relationship while retaining the same protection.
-# COEP stays `credentialless` site-wide (needed by the isolated /computer
-# routes; it does not affect popups).
+# Global default is POPUP-FRIENDLY: Cross-Origin-Opener-Policy
+# same-origin-allow-popups and NO Cross-Origin-Embedder-Policy, so Firebase
+# Auth signInWithPopup / linkWithPopup can postMessage the OAuth credential
+# back to the opener (COOP: same-origin severs the opener relationship and
+# breaks Google/Apple sign-in). Full cross-origin isolation — COOP
+# same-origin + COEP credentialless, required for WebContainer's
+# SharedArrayBuffer — is scoped ONLY to the WebContainer surfaces below.
+# Mirrors firebase.json hosting.headers and the vite.config.ts plugin.
 /*
   Cross-Origin-Opener-Policy: same-origin-allow-popups
-  Cross-Origin-Embedder-Policy: credentialless
 
-# Computer Mode — WebContainer requires full cross-origin isolation, which
-# only COOP `same-origin` provides. Kept strict on exactly the routes that
-# boot the sandbox (the SPA route + its helper frame).
 /computer
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless
@@ -24,14 +20,10 @@
   Cross-Origin-Embedder-Policy: credentialless
 
 /sw.js
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: credentialless
   Cross-Origin-Resource-Policy: same-origin
   Cache-Control: no-cache
 
 /workbox-*.js
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: credentialless
   Cache-Control: no-cache
 
 /manifest.webmanifest
