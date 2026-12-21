@@ -21,6 +21,7 @@
  */
 import { setPreferLocal } from "@/lib/aiAccessMode";
 import { STARTER_LOCAL_MODEL, getLocalModelDefinition } from "@/ai/ModelRegistry";
+import { SHADOW_CORE_MODEL_ID, getShadowCoreStatus, isShadowCoreLoaded, loadShadowCore, subscribeShadowCore } from "@/services/shadowCoreEngine";
 import { StorageManager } from "@/offline/StorageManager";
 import { isMirrorEligibleError } from "@/offline/modelMirror";
 import { INSTALL_RETRY_LIMIT, installRetryBackoffMs, isOffline } from "@/lib/offlineGuards";
@@ -328,6 +329,88 @@ export async function startBackgroundInstall(uid?: string): Promise<void> {
   clearRetryTimer();
   starting = true;
   try {
+    // ── Shadow-Core-1.7B (single-model catalog): wllama/OPFS install path ──
+    if (STARTER_LOCAL_MODEL.id === SHADOW_CORE_MODEL_ID) {
+      if (isShadowCoreLoaded()) {
+        // Weights live in this browser (device-scoped) — mirror the legacy
+        // web-llm behavior: mark ready passively, no routing flip, no event.
+        patchSnapshot({
+          phase: "ready",
+          progress: 1,
+          progressText: "Ready",
+          modelId: SHADOW_CORE_MODEL_ID,
+          error: null,
+        });
+        return;
+      }
+      const scState = getShadowCoreStatus().state;
+      if (scState === "downloading" || scState === "loading") {
+        // Another caller already started the download — adopt it.
+        patchSnapshot({
+          phase: "downloading",
+          modelId: SHADOW_CORE_MODEL_ID,
+          progressText: snapshot.progressText || "Downloading the model…",
+          error: null,
+        });
+        await new Promise<void>((resolve) => {
+          const unsub = subscribeShadowCore((s) => {
+            patchSnapshot({ progress: s.progress, progressText: "Downloading the model…" });
+            if (s.state === "ready" || s.state === "error" || s.state === "idle") {
+              unsub();
+              resolve();
+            }
+          });
+        });
+        if (getShadowCoreStatus().state === "ready") finishReady(SHADOW_CORE_MODEL_ID);
+        else {
+          patchSnapshot({
+            phase: "failed",
+            error: getShadowCoreStatus().error || "The on-device engine failed to finish installing.",
+          });
+        }
+        return;
+      }
+
+      const floorMB = storageFloorMB();
+      const storage = await StorageManager.getStorageEstimate().catch(() => null);
+      if (storage && storage.availableMB > 0 && storage.availableMB < floorMB * 0.9) {
+        patchSnapshot({
+          phase: "failed",
+          error: `Not enough browser storage free for Shadow-Core-1.7B (~${Math.round(floorMB)}MB needed, ${Math.round(storage.availableMB)}MB free). Free up space and retry from the model manager (chat header → model switcher).`,
+        });
+        return;
+      }
+
+      patchSnapshot({
+        phase: "downloading",
+        progress: snapshot.phase === "failed" ? 0 : snapshot.progress,
+        progressText: "Downloading the model…",
+        modelId: SHADOW_CORE_MODEL_ID,
+        error: null,
+        retrying: false,
+      });
+
+      try {
+        if (typeof navigator !== "undefined" && navigator.storage?.persist) {
+          await navigator.storage.persist();
+        }
+      } catch {
+        // persistence denied — weights still cache, just evictable
+      }
+
+      const ok = await loadShadowCore((progress, text) => {
+        patchSnapshot({ progress, progressText: text || "Downloading the model…" });
+      }, SHADOW_CORE_MODEL_ID);
+      if (ok) {
+        finishReady(SHADOW_CORE_MODEL_ID);
+        return;
+      }
+      throw new Error(
+        getShadowCoreStatus().error ||
+          "The Shadow-Core-1.7B download failed — check your connection and try again.",
+      );
+    }
+
     const { localInferenceEngine } = await import("@/offline/LocalInferenceEngine");
 
     if (localInferenceEngine.isLoaded()) {

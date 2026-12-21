@@ -39,6 +39,12 @@ import {
 } from "@/services/modelManager";
 import { getBackgroundInstallSnapshot, subscribeBackgroundInstall } from "@/offline/BackgroundInstall";
 import { localInferenceEngine, type LocalEngineState } from "@/offline/LocalInferenceEngine";
+import {
+  SHADOW_CORE_MODEL_ID,
+  getShadowCoreStatus,
+  subscribeShadowCore,
+  type ShadowCoreStatus,
+} from "@/services/shadowCoreEngine";
 import { detectDeviceCapabilities, type DeviceCapabilities } from "@/utils/deviceCapabilities";
 
 interface ModelRow {
@@ -91,6 +97,7 @@ export function ModelManagerDrawer({ open, onOpenChange }: ModelManagerDrawerPro
   const [bgSnap, setBgSnap] = useState(() => getBackgroundInstallSnapshot());
   const [engineState, setEngineState] = useState<LocalEngineState>(localInferenceEngine.getState());
   const [activeModelId, setActiveModelId] = useState(localInferenceEngine.getCurrentModelId());
+  const [scStatus, setScStatus] = useState<ShadowCoreStatus>(getShadowCoreStatus());
   const [cachedMap, setCachedMap] = useState<Record<string, boolean>>({});
   const [caps, setCaps] = useState<DeviceCapabilities | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -104,7 +111,11 @@ export function ModelManagerDrawer({ open, onOpenChange }: ModelManagerDrawerPro
       setEngineState(s);
       setActiveModelId(localInferenceEngine.getCurrentModelId());
     });
-    return unsub;
+    const unsubSc = subscribeShadowCore(setScStatus);
+    return () => {
+      unsub();
+      unsubSc();
+    };
   }, []);
 
   const refreshCached = useCallback(() => {
@@ -131,6 +142,7 @@ export function ModelManagerDrawer({ open, onOpenChange }: ModelManagerDrawerPro
 
   const tiers: TierView[] = useMemo(() => {
     const memory = caps?.deviceMemoryGB;
+    const scReady = scStatus.state === "ready" || scStatus.state === "generating";
     return MODEL_TIERS.map((tier) => {
       let incompatibleReason: string | null = null;
       if (tier.requiresWebGPU && caps && !caps.webgpu) {
@@ -154,34 +166,40 @@ export function ModelManagerDrawer({ open, onOpenChange }: ModelManagerDrawerPro
           vramMB: def?.approxVRAMRequirementMB ?? 0,
           cached: cachedMap[entry.id] === true,
           active:
-            entry.id === activeModelId && (engineState === "ready" || engineState === "generating"),
+            entry.id === SHADOW_CORE_MODEL_ID
+              ? scReady
+              : entry.id === activeModelId && (engineState === "ready" || engineState === "generating"),
         };
       });
       return { ...tier, rows, incompatibleReason };
     });
-  }, [cachedMap, caps, activeModelId, engineState]);
+  }, [cachedMap, caps, activeModelId, engineState, scStatus]);
 
   const bootstrapBusy = snap.phase === "bootstrapping" || snap.phase === "waiting-idle";
   const chatDownloading = bgSnap.phase === "downloading" && engineState !== "ready";
+  const scDownloading = scStatus.state === "downloading" || scStatus.state === "loading";
 
   const chipStatus = useMemo(() => {
-    if (snap.phase === "unsupported") return null; // chip hidden without WebGPU
     // A failed chat install must never be masked by a busy bootstrap: the
     // failure pill (bottom-right) and a "Caching models…" chip (bottom-left)
     // showing simultaneously read as two different truths. The failure wins
     // until an auto-retry flips the install back to downloading.
     if (bgSnap.phase === "failed") return { icon: "error" as const, label: "Model install failed" };
-    if (chatDownloading || bootstrapBusy) {
+    if (chatDownloading || bootstrapBusy || scDownloading) {
       const pct = chatDownloading
         ? Math.round(bgSnap.progress * 100)
-        : Math.round(snap.progress * 100);
-      return { icon: "spinner" as const, label: pct > 0 ? `Caching models ${pct}%` : "Caching models…" };
+        : scDownloading
+          ? Math.round(scStatus.progress * 100)
+          : Math.round(snap.progress * 100);
+      return { icon: "spinner" as const, label: pct > 0 ? `Downloading Shadow-Core ${pct}%` : "Downloading Shadow-Core…" };
     }
     if (snap.phase === "paused-offline") return { icon: "paused" as const, label: "Downloads paused (offline)" };
     if (snap.phase === "failed") return { icon: "error" as const, label: "Model download failed" };
-    if (engineState === "ready") return { icon: "ready" as const, label: "Private AI ready offline" };
-    return { icon: "idle" as const, label: "AI models" };
-  }, [snap.phase, snap.progress, bootstrapBusy, chatDownloading, bgSnap.phase, bgSnap.progress, engineState]);
+    if (engineState === "ready" || scStatus.state === "ready" || scStatus.state === "generating") {
+      return { icon: "ready" as const, label: "Private AI ready offline" };
+    }
+    return { icon: "idle" as const, label: "Shadow-Core-1.7B" };
+  }, [snap.phase, snap.progress, bootstrapBusy, chatDownloading, bgSnap.phase, bgSnap.progress, engineState, scStatus]);
 
   const handleDownload = useCallback(
     async (id: string) => {
@@ -193,11 +211,13 @@ export function ModelManagerDrawer({ open, onOpenChange }: ModelManagerDrawerPro
         if (ok) {
           flash("Model activated.");
         } else {
-          // The engine knows WHY (missing WebGPU, GPU-less adapter, watchdog,
-          // cache/mirror retries exhausted) — show that instead of a generic
-          // "download failed" that sends users in circles.
-          const { localInferenceEngine } = await import("@/offline/LocalInferenceEngine");
-          flash(localInferenceEngine.getLastError() || "Download failed — check your connection and try again.");
+          // The owning engine knows WHY (failed download, watchdog, storage)
+          // — show that instead of a generic "download failed".
+          const reason =
+            id === SHADOW_CORE_MODEL_ID
+              ? getShadowCoreStatus().error
+              : (await import("@/offline/LocalInferenceEngine")).localInferenceEngine.getLastError();
+          flash(reason || "Download failed — check your connection and try again.");
         }
         refreshCached();
       } finally {
@@ -223,7 +243,12 @@ export function ModelManagerDrawer({ open, onOpenChange }: ModelManagerDrawerPro
     [flash, refreshCached],
   );
 
-  if (!caps || chipStatus === null) return null; // capabilities not resolved yet, or WebGPU missing
+  if (!caps) return null; // capabilities not resolved yet
+
+  // The failure pill for a failed Shadow-Core download (scStatus error) —
+  // shown even when the web-llm bootstrap is idle, so a failed GGUF download
+  // is never silent.
+  const scFail = scStatus.state === "error" ? scStatus.error : null;
 
   const storageMB = caps.storage;
   const persisted = caps.storagePersisted;
@@ -250,11 +275,9 @@ export function ModelManagerDrawer({ open, onOpenChange }: ModelManagerDrawerPro
             <Cpu className="h-4 w-4 text-primary" /> Model manager
           </DrawerTitle>
           <DrawerDescription>
-            Tiered on-device AI. Default tiers pre-cache in the background — everything is stored in
+            One on-device model: Shadow-Core-1.7B — ShadowTalk's fastest offline mode, running fully in
             this browser {persisted ? "with persistent storage" : "(eviction possible — persistence not granted)"}.
-            {caps.recommendedTier !== "unsupported" && (
-              <> Recommended tier for this device: <strong>{caps.recommendedTier}</strong>.</>
-            )}
+            Works on every device — no WebGPU required.
           </DrawerDescription>
         </DrawerHeader>
 
@@ -274,6 +297,12 @@ export function ModelManagerDrawer({ open, onOpenChange }: ModelManagerDrawerPro
             <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs">
               <AlertCircle className="h-3.5 w-3.5 shrink-0 text-destructive" />
               Embeddings: {snap.embeddingError}
+            </div>
+          )}
+          {scFail && (
+            <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-destructive" />
+              Shadow-Core-1.7B: {scFail}
             </div>
           )}
 
@@ -328,15 +357,26 @@ export function ModelManagerDrawer({ open, onOpenChange }: ModelManagerDrawerPro
                           {label && <span className="text-[10px] text-muted-foreground">· {label}</span>}
                         </div>
                         <p className="mt-0.5 text-[10px] text-muted-foreground">
-                          ~{row.sizeMB} MB download · ~{row.vramMB} MB VRAM
+                          {row.id === SHADOW_CORE_MODEL_ID
+                            ? `~${row.sizeMB} MB download · runs on CPU via llama.cpp`
+                            : `~${row.sizeMB} MB download · ~${row.vramMB} MB VRAM`}
                           {downloadingThis && snap.progress > 0 ? ` · ${Math.round(snap.progress * 100)}%` : ""}
                           {chatProgressHere ? ` · ${Math.round(bgSnap.progress * 100)}%` : ""}
+                          {row.id === SHADOW_CORE_MODEL_ID && scDownloading && scStatus.progress > 0
+                            ? ` · ${Math.round(scStatus.progress * 100)}%`
+                            : ""}
                         </p>
-                        {(downloadingThis || chatProgressHere) && (
+                        {(downloadingThis || chatProgressHere || (row.id === SHADOW_CORE_MODEL_ID && scDownloading)) && (
                           <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-secondary">
                             <div
                               className="h-full rounded-full bg-primary transition-all"
-                              style={{ width: `${Math.round((downloadingThis ? snap.progress : bgSnap.progress) * 100)}%` }}
+                              style={{
+                                width: `${Math.round(
+                                  row.id === SHADOW_CORE_MODEL_ID && scDownloading
+                                    ? scStatus.progress * 100
+                                    : (downloadingThis ? snap.progress : bgSnap.progress) * 100,
+                                )}%`,
+                              }}
                             />
                           </div>
                         )}

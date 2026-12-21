@@ -15,6 +15,8 @@ import { useAuth } from "@/components/AuthProvider";
 import { useAIKeyContext } from "@/contexts/AIKeyContext";
 import { useToast } from "@/hooks/use-toast";
 import { useLocalChatModels, type LocalChatModelOption } from "@/hooks/useLocalChatModels";
+import { SHADOW_CORE_MODEL_ID } from "@/ai/shadowCoreModel";
+import { getShadowCoreError } from "@/services/shadowCoreEngine";
 import { localInferenceEngine } from "@/offline/LocalInferenceEngine";
 import { formatModelSize } from "@/lib/localModelCatalog";
 
@@ -132,8 +134,13 @@ const ChatHeaderInner = ({
         return;
       }
       // Surface the engine's real failure reason (missing WebGPU, GPU-less
-      // adapter, watchdog) instead of a dead-end "try the model manager".
-      const reason = localInferenceEngine.getLastError()?.trim();
+      // adapter, watchdog, failed GGUF download) instead of a dead-end
+      // "try the model manager".
+      const reason = (
+        model.id === SHADOW_CORE_MODEL_ID
+          ? getShadowCoreError()
+          : localInferenceEngine.getLastError()
+      )?.trim();
       toast({
         title: "Could not switch model",
         description: reason

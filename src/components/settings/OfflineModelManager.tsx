@@ -24,28 +24,35 @@ import {
   AlertTriangle,
   Cpu,
   Download,
-  FileText,
   HardDrive,
   Loader2,
   MessageSquare,
-  Mic,
+  Power,
   ShieldCheck,
   Trash2,
   Zap,
 } from "lucide-react";
 import {
   getHfCacheInventory,
-  deleteHfModelCache,
   deleteAllHfCache,
   formatCacheBytes,
   type HfCacheInventory,
 } from "@/lib/localInference/hfCacheManager";
-import {
-  HF_MODELS,
-  taskLabel,
-  type HfModelDefinition,
-} from "@/lib/localInference/hfModels";
 import { getLocalInferenceClient, type LocalEngineStatus } from "@/lib/localInference/localEngineClient";
+import {
+  SHADOW_CORE_MODEL_ID,
+  SHADOW_CORE_SIZE_MB,
+} from "@/ai/shadowCoreModel";
+import {
+  deleteCachedModel,
+  hasModelInCache,
+  switchActiveModel,
+} from "@/services/modelManager";
+import {
+  getShadowCoreStatus,
+  subscribeShadowCore,
+  type ShadowCoreStatus,
+} from "@/services/shadowCoreEngine";
 import {
   getLocalTranscriptionPref,
   setLocalTranscriptionPref,
@@ -53,6 +60,7 @@ import {
 import { getEmbeddingPreference, setEmbeddingPreference } from "@/lib/rag/embeddings";
 
 const TASK_ORDER = ["feature-extraction", "automatic-speech-recognition", "text-generation"] as const;
+void TASK_ORDER;
 
 function statusBadge(status: LocalEngineStatus): { label: string; className: string; icon: React.ReactNode } {
   switch (status.state) {
@@ -89,17 +97,6 @@ function statusBadge(status: LocalEngineStatus): { label: string; className: str
   }
 }
 
-function taskIcon(task: HfModelDefinition["task"]): React.ReactNode {
-  switch (task) {
-    case "feature-extraction":
-      return <FileText className="h-4 w-4 text-indigo-400" />;
-    case "automatic-speech-recognition":
-      return <Mic className="h-4 w-4 text-cyan-400" />;
-    case "text-generation":
-      return <MessageSquare className="h-4 w-4 text-emerald-400" />;
-  }
-}
-
 export const OfflineModelManager: React.FC = () => {
   const [inventory, setInventory] = useState<HfCacheInventory | null>(null);
   const [progress, setProgress] = useState<Record<string, { progress: number; status: string }>>({});
@@ -111,17 +108,30 @@ export const OfflineModelManager: React.FC = () => {
     const user = fbAuth().currentUser;
     return user ? getEmbeddingPreference(user.uid).kind === "local-hf" : false;
   });
+  // Shadow-Core-1.7B — the single downloadable chat model (wllama engine).
+  const [scStatus, setScStatus] = useState<ShadowCoreStatus>(getShadowCoreStatus());
+  const [scCached, setScCached] = useState(false);
+  const [scBusy, setScBusy] = useState(false);
 
   const refreshInventory = useCallback(async () => {
     const next = await getHfCacheInventory();
     setInventory(next);
   }, []);
 
+  const refreshShadowCore = useCallback(async () => {
+    setScCached(await hasModelInCache(SHADOW_CORE_MODEL_ID).catch(() => false));
+  }, []);
+
   useEffect(() => {
     void refreshInventory();
+    void refreshShadowCore();
     const unsubscribe = getLocalInferenceClient().subscribeStatus(setStatus);
-    return unsubscribe;
-  }, [refreshInventory]);
+    const unsubSc = subscribeShadowCore(setScStatus);
+    return () => {
+      unsubscribe();
+      unsubSc();
+    };
+  }, [refreshInventory, refreshShadowCore]);
 
   const cachedByRepo = useMemo(() => {
     const map = new Map<string, { bytes: number; files: number; hasWeights: boolean }>();
@@ -133,38 +143,31 @@ export const OfflineModelManager: React.FC = () => {
 
   const badge = statusBadge(status);
 
-  const download = async (model: HfModelDefinition) => {
-    const client = getLocalInferenceClient();
+  const downloadShadowCore = async () => {
     setError(null);
-    setBusy((b) => ({ ...b, [model.repoId]: true }));
-    setProgress((p) => ({ ...p, [model.repoId]: { progress: 0, status: "initiate" } }));
+    setScBusy(true);
     try {
-      const result = await client.downloadModel(model, (progressValue, progressStatus) => {
-        setProgress((p) => ({ ...p, [model.repoId]: { progress: progressValue, status: progressStatus } }));
-      });
-      setProgress((p) => ({ ...p, [model.repoId]: { progress: 1, status: `ready on ${result.device}` } }));
+      const ok = await switchActiveModel(SHADOW_CORE_MODEL_ID);
+      if (!ok) {
+        setError(getShadowCoreStatus().error || "The Shadow-Core-1.7B download failed.");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "The model download failed.");
-      setProgress((p) => {
-        const next = { ...p };
-        delete next[model.repoId];
-        return next;
-      });
     } finally {
-      setBusy((b) => ({ ...b, [model.repoId]: false }));
-      void refreshInventory();
+      setScBusy(false);
+      void refreshShadowCore();
     }
   };
 
-  const removeModel = async (repoId: string) => {
-    setBusy((b) => ({ ...b, [repoId]: true }));
+  const clearShadowCore = async () => {
+    setScBusy(true);
     try {
-      await deleteHfModelCache(repoId);
-      await refreshInventory();
+      await deleteCachedModel(SHADOW_CORE_MODEL_ID);
+      await refreshShadowCore();
     } catch {
       setError("Could not delete the cached model.");
     } finally {
-      setBusy((b) => ({ ...b, [repoId]: false }));
+      setScBusy(false);
     }
   };
 
@@ -195,16 +198,6 @@ export const OfflineModelManager: React.FC = () => {
     );
   };
 
-  const grouped = useMemo(() => {
-    const groups = new Map<string, HfModelDefinition[]>();
-    for (const model of HF_MODELS) {
-      const list = groups.get(model.task) ?? [];
-      list.push(model);
-      groups.set(model.task, list);
-    }
-    return TASK_ORDER.map((task) => ({ task, models: groups.get(task) ?? [] }));
-  }, []);
-
   return (
     <Card className="glass border-border/50 card-glass">
       <CardHeader className="pb-4">
@@ -228,9 +221,9 @@ export const OfflineModelManager: React.FC = () => {
           </div>
         </div>
         <p className="text-xs text-muted-foreground mt-1">
-          Zero-cost, on-device AI via WebGPU (automatic WASM fallback). Models download from the
-          Hugging Face Hub once, then run fully offline. All inference runs in a dedicated worker —
-          the chat thread never blocks.
+          One on-device model: Shadow-Core-1.7B downloads once (from the Hugging Face Hub), then runs
+          fully offline in this browser — no WebGPU required, identity shield baked in. Dictation and
+          neural memory use small helper models their features manage automatically.
         </p>
         {status.detail && (
           <p className="text-xs text-muted-foreground/80 mt-1 italic">{status.detail}</p>
@@ -244,87 +237,83 @@ export const OfflineModelManager: React.FC = () => {
           </div>
         )}
 
-        {grouped.map(({ task, models }) => (
-          <div key={task} className="space-y-2">
-            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              {taskIcon(task)}
-              {taskLabel(task)}
-            </div>
-            {models.map((model) => {
-              const cached = cachedByRepo.get(model.repoId);
-              const downloadState = progress[model.repoId];
-              const isBusy = !!busy[model.repoId];
-              return (
-                <div
-                  key={model.repoId}
-                  className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3 space-y-2"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium truncate">
-                        {model.displayName}
-                        {model.englishOnly && (
-                          <span className="ml-2 text-[10px] text-muted-foreground font-normal">EN</span>
-                        )}
-                      </p>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {cached
-                          ? `${formatCacheBytes(cached.bytes)} on disk · ${cached.files} file${cached.files === 1 ? "" : "s"}`
-                          : `~${model.approxDownloadMB} MB download`}
-                        {" · "}
-                        {model.purpose}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {cached?.hasWeights && (
-                        <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
-                          cached
-                        </Badge>
-                      )}
-                      {!cached?.hasWeights && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 gap-1.5 text-xs"
-                          disabled={isBusy || !!downloadState}
-                          onClick={() => void download(model)}
-                        >
-                          {isBusy || downloadState ? (
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                          ) : (
-                            <Download className="h-3 w-3" />
-                          )}
-                          {downloadState ? "Downloading" : "Download"}
-                        </Button>
-                      )}
-                      {cached && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 w-7 p-0 text-muted-foreground hover:text-rose-400"
-                          disabled={isBusy}
-                          title="Delete cached model"
-                          onClick={() => void removeModel(model.repoId)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                  {downloadState && (
-                    <div className="space-y-1">
-                      <Progress value={Math.round(downloadState.progress * 100)} className="h-1.5" />
-                      <p className="text-[10px] text-muted-foreground">
-                        {downloadState.status}
-                        {downloadState.progress > 0 && ` · ${Math.round(downloadState.progress * 100)}%`}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+        {/* The single downloadable chat model */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            <MessageSquare className="h-4 w-4 text-emerald-400" />
+            Chat model
           </div>
-        ))}
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3 space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium truncate">Shadow-Core-1.7B</p>
+                <p className="text-xs text-muted-foreground truncate">
+                  {scStatus.state === "ready" || scStatus.state === "generating"
+                    ? "Loaded — replies run on-device"
+                    : scCached
+                      ? `Cached · activate in seconds`
+                      : `~${SHADOW_CORE_SIZE_MB} MB download`}
+                  {" · "}
+                  ShadowTalk's fastest offline mode
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {(scStatus.state === "ready" || scStatus.state === "generating") && (
+                  <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-400 gap-1">
+                    <ShieldCheck className="h-3 w-3" /> active
+                  </Badge>
+                )}
+                {scCached && scStatus.state !== "ready" && scStatus.state !== "generating" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 gap-1.5 text-xs"
+                    disabled={scBusy}
+                    onClick={() => void downloadShadowCore()}
+                  >
+                    <Power className="h-3 w-3" /> Activate
+                  </Button>
+                )}
+                {!scCached && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 gap-1.5 text-xs"
+                    disabled={scBusy}
+                    onClick={() => void downloadShadowCore()}
+                  >
+                    {scBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+                    Download
+                  </Button>
+                )}
+                {scCached && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 w-7 p-0 text-muted-foreground hover:text-rose-400"
+                    disabled={scBusy}
+                    title="Delete cached model"
+                    onClick={() => void clearShadowCore()}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+              </div>
+            </div>
+            {scBusy && scStatus.state === "downloading" && (
+              <div className="space-y-1">
+                <Progress value={Math.round(scStatus.progress * 100)} className="h-1.5" />
+                <p className="text-[10px] text-muted-foreground">
+                  Downloading · {Math.round(scStatus.progress * 100)}%
+                </p>
+              </div>
+            )}
+          </div>
+          <p className="text-[10px] text-muted-foreground px-1">
+            ShadowTalk ships exactly one downloadable model. Dictation and neural embeddings stay
+            managed by their features — they never appear as user downloads.
+          </p>
+        </div>
 
         {/* Behavior toggles */}
         <div className="grid gap-2 sm:grid-cols-2">

@@ -91,14 +91,6 @@ import {
   pickLocalModelForDevice,
   STARTER_LOCAL_MODEL,
   LOCAL_MODEL_TIERS,
-  DEFAULT_LOCAL_MODEL,
-  DEFAULT_LOCAL_MODEL_F32,
-  LOW_TIER_LOCAL_MODEL,
-  SMOLLM2_1_7B_LOCAL_MODEL,
-  QWEN25_3B_LOCAL_MODEL,
-  HIGH_TIER_LOCAL_MODEL,
-  CODER_3B_LOCAL_MODEL,
-  CODER_1_5B_LOCAL_MODEL,
 } from "@/ai/ModelRegistry";
 
 const chat = (content: string): CloudChatMessage => ({ role: "user", content });
@@ -332,41 +324,25 @@ describe("streamCloudChat — private-by-default routing", () => {
   });
 });
 
-describe("pickLocalModelForDevice — instant-default policy (tiered model manager)", () => {
-  it("returns the universal 1B instant default for normal devices", () => {
-    for (const memory of [undefined, 4, 8, 16]) {
-      expect(pickLocalModelForDevice(memory, false).id).toBe(STARTER_LOCAL_MODEL.id);
+describe("pickLocalModelForDevice — single-model catalog", () => {
+  it("returns Shadow-Core-1.7B on EVERY device (no RAM fallback ladder)", () => {
+    for (const memory of [undefined, 1, 2, 4, 8, 16]) {
+      expect(pickLocalModelForDevice(memory, false).id).toBe("shadow-core-1.7b");
     }
-    expect(pickLocalModelForDevice(8, true).id).toBe(STARTER_LOCAL_MODEL.id);
+    expect(pickLocalModelForDevice(2, true).id).toBe("shadow-core-1.7b");
+    expect(pickLocalModelForDevice(8, true).id).toBe("shadow-core-1.7b");
   });
 
-  it("drops to the 0.5B ultra-light safety net on ≤2GB devices", () => {
-    expect(pickLocalModelForDevice(2, true).id).toBe(LOW_TIER_LOCAL_MODEL.id);
-    expect(pickLocalModelForDevice(1, false).id).toBe(LOW_TIER_LOCAL_MODEL.id);
+  it("starter is Shadow-Core-1.7B; the installable tier list holds only it", () => {
+    expect(STARTER_LOCAL_MODEL.id).toBe("shadow-core-1.7b");
+    expect(STARTER_LOCAL_MODEL.displayName).toBe("Shadow-Core-1.7B");
+    expect(LOCAL_MODEL_TIERS.map((m) => m.id)).toEqual(["shadow-core-1.7b"]);
   });
 
-  it("starter is the instant default (Llama-3.2-1B); tiers ordered smallest → largest", () => {
-    expect(STARTER_LOCAL_MODEL.id).toBe(DEFAULT_LOCAL_MODEL.id);
-    expect(STARTER_LOCAL_MODEL.id).toBe("Llama-3.2-1B-Instruct-q4f16_1-MLC");
-    expect(LOCAL_MODEL_TIERS.map((m) => m.id)).toEqual([
-      LOW_TIER_LOCAL_MODEL.id,
-      DEFAULT_LOCAL_MODEL.id,
-      CODER_1_5B_LOCAL_MODEL.id,
-      SMOLLM2_1_7B_LOCAL_MODEL.id,
-      HIGH_TIER_LOCAL_MODEL.id,
-      QWEN25_3B_LOCAL_MODEL.id,
-      CODER_3B_LOCAL_MODEL.id,
-    ]);
-    const sizes = LOCAL_MODEL_TIERS.map((m) => m.approxStorageRequirementMB);
-    expect([...sizes].sort((a, b) => a - b)).toEqual(sizes);
-  });
-
-  it("instant default matches the ~880MB–1.1GB budget (f16 vs f32 twin)", () => {
-    expect(STARTER_LOCAL_MODEL.approxStorageRequirementMB).toBeGreaterThanOrEqual(800);
-    expect(STARTER_LOCAL_MODEL.approxStorageRequirementMB).toBeLessThanOrEqual(900);
-    expect(DEFAULT_LOCAL_MODEL_F32.approxStorageRequirementMB).toBeLessThanOrEqual(1200);
-    expect(HIGH_TIER_LOCAL_MODEL.approxStorageRequirementMB).toBeGreaterThan(
-      STARTER_LOCAL_MODEL.approxStorageRequirementMB,
-    );
+  it("starter matches the ~1GB GGUF budget (Q4_K_M, no f32 twin)", () => {
+    expect(STARTER_LOCAL_MODEL.approxStorageRequirementMB).toBeGreaterThanOrEqual(1000);
+    expect(STARTER_LOCAL_MODEL.approxStorageRequirementMB).toBeLessThanOrEqual(1100);
+    expect(STARTER_LOCAL_MODEL.requiresWebGPU).toBe(false);
+    expect(STARTER_LOCAL_MODEL.fallbackModelId).toBeUndefined();
   });
 });

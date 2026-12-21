@@ -10,6 +10,7 @@
  */
 import {
   LOCAL_MODEL_TIERS,
+  MODEL_REGISTRY,
   getLocalModelDefinition,
   type LocalModelDefinition,
 } from "@/ai/ModelRegistry";
@@ -43,7 +44,14 @@ export function isModelDownloaded(primaryId: string, cachedIds: Set<string>): bo
 export function resolvePrimaryLocalModel(id: string): LocalModelDefinition | undefined {
   const direct = getLocalModelDefinition(id);
   if (direct?.fallbackModelId) return direct; // already a primary tier entry
-  const primary = chatModelOptions().find((def) => def.fallbackModelId === id);
+  // Catalog models first (the single Shadow-Core entry), then any REGISTERED
+  // legacy primary whose twin the engine loaded — devices that cached an MLC
+  // model before the single-model catalog keep their friendly label.
+  const primary =
+    chatModelOptions().find((def) => def.fallbackModelId === id) ??
+    Object.values(MODEL_REGISTRY).find(
+      (def) => def.fallbackModelId === id && def.modelKind !== "embedding",
+    );
   return primary ?? direct;
 }
 

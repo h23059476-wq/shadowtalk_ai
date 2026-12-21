@@ -7,7 +7,8 @@ export interface LocalModelDefinition {
   approxVRAMRequirementMB: number;
   contextLength: number;
   supportedCapabilities: string[];
-  requiresWebGPU: true;
+  /** True only for WebLLM (MLC) tiers — the Shadow-Core wllama engine runs on CPU. */
+  requiresWebGPU: boolean;
   isLowResourceCompatible: boolean;
   isAvailableOffline: boolean;
   /** q4f32 twin to use when the GPU lacks the shader-f16 feature. */
@@ -18,9 +19,27 @@ export interface LocalModelDefinition {
   minDeviceMemoryGB?: number;
 }
 
-// ── Legacy defaults (kept for compatibility with existing call sites) ────
-// DEFAULT_LOCAL_MODEL now matches the "Instant Default Chat" tier (1B); the
-// low tier (0.5B) remains the ultra-light safety net for very weak devices.
+// ── THE on-device chat model ────────────────────────────────────────────
+// ShadowTalk ships exactly ONE downloadable model: Shadow-Core-1.7B, our own
+// fine-tuned fastest offline mode (Q4_K_M GGUF, llama.cpp/wllama runtime).
+// It runs on CPU — no WebGPU requirement — on every device.
+
+export const SHADOW_CORE_LOCAL_MODEL: LocalModelDefinition = {
+  id: "shadow-core-1.7b",
+  displayName: "Shadow-Core-1.7B",
+  version: "1.0",
+  quantization: "Q4_K_M",
+  approxStorageRequirementMB: 1049,
+  approxVRAMRequirementMB: 1300,
+  contextLength: 4096,
+  supportedCapabilities: ["chat", "summarization", "basic_reasoning", "writing"],
+  requiresWebGPU: false,
+  isLowResourceCompatible: true,
+  isAvailableOffline: true
+};
+
+// ── Legacy MLC defaults (kept for compatibility with existing call sites;
+// no longer offered for download — the catalog below lists Shadow-Core only) ─
 
 export const DEFAULT_LOCAL_MODEL: LocalModelDefinition = {
   id: "Llama-3.2-1B-Instruct-q4f16_1-MLC",
@@ -278,6 +297,7 @@ export const CODER_1_5B_LOCAL_MODEL_F32: LocalModelDefinition = {
 };
 
 export const MODEL_REGISTRY: Record<string, LocalModelDefinition> = {
+  [SHADOW_CORE_LOCAL_MODEL.id]: SHADOW_CORE_LOCAL_MODEL,
   [LOW_TIER_LOCAL_MODEL.id]: LOW_TIER_LOCAL_MODEL,
   [DEFAULT_LOCAL_MODEL.id]: DEFAULT_LOCAL_MODEL,
   [SMOLLM2_1_7B_LOCAL_MODEL.id]: SMOLLM2_1_7B_LOCAL_MODEL,
@@ -296,15 +316,14 @@ export const MODEL_REGISTRY: Record<string, LocalModelDefinition> = {
   [CODER_1_5B_LOCAL_MODEL_F32.id]: CODER_1_5B_LOCAL_MODEL_F32
 };
 
-/** Every installable on-device chat model, ordered smallest → largest. */
+/**
+ * Every installable on-device CHAT model. Single-model catalog: users can
+ * download exactly one model — Shadow-Core-1.7B. The legacy MLC entries stay
+ * registered above so already-cached models keep resolving, but they are no
+ * longer installable from any surface.
+ */
 export const LOCAL_MODEL_TIERS: LocalModelDefinition[] = [
-  LOW_TIER_LOCAL_MODEL,
-  DEFAULT_LOCAL_MODEL,
-  CODER_1_5B_LOCAL_MODEL,
-  SMOLLM2_1_7B_LOCAL_MODEL,
-  HIGH_TIER_LOCAL_MODEL,
-  QWEN25_3B_LOCAL_MODEL,
-  CODER_3B_LOCAL_MODEL
+  SHADOW_CORE_LOCAL_MODEL
 ];
 
 export function getLocalModelDefinition(id: string): LocalModelDefinition | undefined {
@@ -312,25 +331,22 @@ export function getLocalModelDefinition(id: string): LocalModelDefinition | unde
 }
 
 /**
- * The instant default chat model — Llama-3.2-1B (~880MB, f32 twin ~1.1GB).
- * Per the tiered pre-installed model manager, this is what the background
- * bootstrap auto-caches on first load, on every device that can fit it.
+ * The starter model behind the one-time private-AI ask and the background
+ * install — Shadow-Core-1.7B (~1.05 GB, runs on CPU via wllama, no WebGPU
+ * requirement).
  */
-export const STARTER_LOCAL_MODEL: LocalModelDefinition = DEFAULT_LOCAL_MODEL;
+export const STARTER_LOCAL_MODEL: LocalModelDefinition = SHADOW_CORE_LOCAL_MODEL;
 
 /**
- * Device-based pick. The 1B starter is the universal default; devices
- * reporting ≤2GB RAM cannot fit it (VRAM + KV cache), so they drop to the
- * 0.5B ultra-light safety net instead.
+ * Device-based pick — single-model catalog: Shadow-Core-1.7B on every device
+ * (it runs on CPU via wllama, so there is no RAM/VRAM fallback ladder).
  */
 export function pickLocalModelForDevice(
   deviceMemoryGB?: number,
   isMobile: boolean = false,
 ): LocalModelDefinition {
+  void deviceMemoryGB;
   void isMobile;
-  if (typeof deviceMemoryGB === "number" && deviceMemoryGB > 0 && deviceMemoryGB <= 2) {
-    return LOW_TIER_LOCAL_MODEL;
-  }
   return STARTER_LOCAL_MODEL;
 }
 

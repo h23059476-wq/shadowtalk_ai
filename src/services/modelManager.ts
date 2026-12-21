@@ -43,6 +43,16 @@ import {
 import { detectDeviceCapabilities, getDeviceMemoryGB, requestPersistentStorage, getStorageQuota } from "@/utils/deviceCapabilities";
 import { getInstallDecision, hasDeviceInstallConsent, markDeviceInstallConsent } from "@/offline/BackgroundInstall";
 import { buildMirrorAppConfig, isBuiltInMirroredModelId } from "@/offline/modelMirror";
+import {
+  SHADOW_CORE_MODEL_ID,
+  deleteShadowCoreCache,
+  generateShadowCoreChat,
+  getShadowCoreStatus,
+  isShadowCoreCached,
+  loadShadowCore,
+  unloadShadowCore,
+} from "@/services/shadowCoreEngine";
+import type { ShadowCoreChatMessage } from "@/ai/shadowCoreModel";
 import type { CloudChatContent, CloudChatMessage, CloudChatOptions, CloudChatResult } from "@/lib/cloudChat";
 
 /** The HF worker chat contract takes plain text — flatten multimodal parts. */
@@ -137,6 +147,9 @@ export function subscribeModelManager(cb: (s: ModelManagerSnapshot) => void): ()
 
 /** What is already stored locally for a model (per-shard cache backend). */
 export async function hasModelInCache(modelId: string): Promise<boolean> {
+  // Shadow-Core-1.7B caches in OPFS via wllama — a different backend than the
+  // web-llm shard cache, so it is checked first and on its own terms.
+  if (modelId === SHADOW_CORE_MODEL_ID) return isShadowCoreCached();
   // web-llm caches shards under the URLs of the appConfig used at install
   // time. Models installed through the built-in mirror are keyed by the
   // mirrored URLs — the default-config check misses them, so warm-up / the
@@ -159,6 +172,10 @@ export async function hasModelInCache(modelId: string): Promise<boolean> {
 
 /** Removes a cached model (unloading it first when it is the active one). */
 export async function deleteCachedModel(modelId: string): Promise<void> {
+  if (modelId === SHADOW_CORE_MODEL_ID) {
+    await deleteShadowCoreCache();
+    return;
+  }
   const { localInferenceEngine } = await import("@/offline/LocalInferenceEngine");
   if (localInferenceEngine.getCurrentModelId() === modelId && localInferenceEngine.isLoaded()) {
     await localInferenceEngine.unload();
@@ -371,6 +388,30 @@ export async function generateChatCompletion(
   messages: ChatCompletionMessage[],
   options: ChatCompletionOptions = {},
 ): Promise<CloudChatResult> {
+  // ── Shadow-Core-1.7B (wllama) — the single-model catalog's chat path ──
+  const sc = getShadowCoreStatus();
+  if (sc.state === "ready" || sc.state === "generating" || (sc.state === "idle" && (await isShadowCoreCached().catch(() => false)))) {
+    try {
+      if (sc.state === "idle") {
+        const activated = await switchActiveModel(SHADOW_CORE_MODEL_ID);
+        if (!activated) throw new Error(getShadowCoreStatus().error || "Could not activate Shadow-Core-1.7B.");
+      }
+      const { content } = await generateShadowCoreChat(messages as ShadowCoreChatMessage[], {
+        temperature: options.temperature,
+        signal: options.signal,
+        onDelta: options.onDelta,
+      });
+      return { content, source: "local", modelUsed: SHADOW_CORE_MODEL_ID };
+    } catch (error) {
+      return {
+        content: "",
+        error: `On-device generation failed: ${error instanceof Error ? error.message : String(error)}`,
+        source: "local",
+        modelUsed: SHADOW_CORE_MODEL_ID,
+      };
+    }
+  }
+
   const { localInferenceEngine } = await import("@/offline/LocalInferenceEngine");
   const modelId = localInferenceEngine.getCurrentModelId();
   if (!localInferenceEngine.isLoaded()) {
@@ -381,7 +422,7 @@ export async function generateChatCompletion(
       return {
         content: "",
         error:
-          "The on-device model is not cached yet — it is still downloading in the background. Try again shortly or use your cloud key.",
+          "Shadow-Core-1.7B is not downloaded yet — get it from the model manager (chat header → model switcher → Download), then this chat runs fully on-device. Or use your cloud key for now.",
         source: "local",
         modelUsed: modelId,
       };
@@ -443,6 +484,31 @@ export async function switchActiveModel(
   modelId: string,
   onProgress?: (r: InitProgressReport) => void,
 ): Promise<boolean> {
+  // Shadow-Core-1.7B runs on the wllama engine, not web-llm — the whole
+  // download (OPFS, resumable) + load + progress reporting is dispatched here.
+  if (modelId === SHADOW_CORE_MODEL_ID) {
+    markDeviceInstallConsent();
+    patch({
+      phase: "bootstrapping",
+      currentModelId: SHADOW_CORE_MODEL_ID,
+      progress: 0,
+      progressText: "Downloading Shadow-Core-1.7B…",
+    });
+    const ok = await loadShadowCore(
+      (progress, text) => {
+        patch({ progress, progressText: text ?? "Downloading Shadow-Core-1.7B…" });
+        onProgress?.({ progress, text: text ?? "Downloading Shadow-Core-1.7B…" } as InitProgressReport);
+      },
+      modelId,
+    );
+    patch({
+      phase: ok ? "ready" : "failed",
+      progress: ok ? 1 : getShadowCoreStatus().progress,
+      progressText: ok ? "Ready" : getShadowCoreStatus().error ?? "Download failed",
+      error: ok ? null : getShadowCoreStatus().error,
+    });
+    return ok;
+  }
   const definition = getLocalModelDefinition(modelId);
   if (!definition) {
     console.warn(`[model-manager] unknown model id: ${modelId}`);
@@ -684,10 +750,29 @@ export async function isInstantModelReady(): Promise<boolean> {
  * model that actually exists on the device.
  */
 export async function findCachedLocalModelId(): Promise<string | null> {
-  const { LOCAL_MODEL_TIERS } = await import("@/ai/ModelRegistry");
-  const tiers = [...LOCAL_MODEL_TIERS].sort(
-    (a, b) => a.approxStorageRequirementMB - b.approxStorageRequirementMB,
-  );
+  const {
+    LOCAL_MODEL_TIERS,
+    DEFAULT_LOCAL_MODEL,
+    LOW_TIER_LOCAL_MODEL,
+    SMOLLM2_1_7B_LOCAL_MODEL,
+    QWEN25_3B_LOCAL_MODEL,
+    HIGH_TIER_LOCAL_MODEL,
+    CODER_3B_LOCAL_MODEL,
+    CODER_1_5B_LOCAL_MODEL,
+  } = await import("@/ai/ModelRegistry");
+  // Single-model catalog first (Shadow-Core-1.7B), then any legacy MLC chat
+  // model still cached from an earlier install — continuity beats a dead
+  // "no model found" on a device that already paid for those weights.
+  const tiers = [
+    ...LOCAL_MODEL_TIERS,
+    DEFAULT_LOCAL_MODEL,
+    LOW_TIER_LOCAL_MODEL,
+    SMOLLM2_1_7B_LOCAL_MODEL,
+    QWEN25_3B_LOCAL_MODEL,
+    HIGH_TIER_LOCAL_MODEL,
+    CODER_3B_LOCAL_MODEL,
+    CODER_1_5B_LOCAL_MODEL,
+  ].sort((a, b) => a.approxStorageRequirementMB - b.approxStorageRequirementMB);
   for (const tier of tiers) {
     // Both quantizations count: on adapters without shader-f16 the engine
     // installs the q4f32 TWIN (fallbackModelId), so the primary id scans

@@ -24,6 +24,8 @@ import { localInferenceEngine } from "@/offline/LocalInferenceEngine";
 import { StorageManager } from "@/offline/StorageManager";
 import { markInstalledViaWizard } from "@/offline/BackgroundInstall";
 import { pickLocalModelForDevice, type LocalModelDefinition } from "@/ai/ModelRegistry";
+import { SHADOW_CORE_MODEL_ID } from "@/ai/shadowCoreModel";
+import { loadShadowCore } from "@/services/shadowCoreEngine";
 import { DeviceCapability } from "@/offline/DeviceCapability";
 
 interface ProviderMeta {
@@ -177,16 +179,21 @@ export function AiAccessOnboarding({ userId }: AiAccessOnboardingProps) {
       await StorageManager.requestPersistentStorage();
 
       setLocalStatus("downloading");
-      const ok = await localInferenceEngine.initialize((report) => {
-        setLocalProgress(Math.round((report?.progress ?? 0) * 100));
-      });
-      if (!ok) throw new Error("Could not start the on-device AI engine (WebGPU unavailable or blocked).");
+      // Shadow-Core-1.7B installs through the wllama engine; legacy MLC ids
+      // (if ever picked) still go through web-llm.
+      const ok =
+        model && model.id === SHADOW_CORE_MODEL_ID
+          ? await loadShadowCore((progress) => setLocalProgress(Math.round(progress * 100)), model.id)
+          : await localInferenceEngine.initialize((report) => {
+              setLocalProgress(Math.round((report?.progress ?? 0) * 100));
+            });
+      if (!ok) throw new Error("Could not start the on-device AI engine (download failed or blocked).");
 
       // Mark this account private-first: ordinary chat now runs on-device.
       setPreferLocal(userId, true);
       // Record the decision + ready snapshot so the background-install banner
       // never shows on top of the wizard's own success screen.
-      markInstalledViaWizard(userId, localInferenceEngine.getCurrentModelId());
+      markInstalledViaWizard(userId, model?.id ?? SHADOW_CORE_MODEL_ID);
       // Keep a mode on record as a fallback for escalation (shared is best-
       // effort — when no Function backend exists, escalation prompts for a
       // BYOK key with a clear message instead).

@@ -58,6 +58,45 @@ vi.mock("@/lib/aiAccessMode", () => ({
   getPreferLocal: () => false,
 }));
 
+// Shadow-Core-1.7B installs through the wllama engine — mock it here so the
+// install flow's branch logic is what's under test (not real wasm).
+const scMock = vi.hoisted(() => {
+  const listeners = new Set<(s: { state: string; progress: number; error: string | null }) => void>();
+  let status = { state: "idle", progress: 0, error: null as string | null };
+  return {
+    loadShadowCore: vi.fn(async (onProgress?: (p: number, text?: string) => void, _id?: string) => {
+      status = { state: "downloading", progress: 0.5, error: null };
+      onProgress?.(0.5, "Downloading the model…");
+      status = { state: "ready", progress: 1, error: null };
+      onProgress?.(1, "Downloading the model…");
+      return true;
+    }),
+    isShadowCoreLoaded: vi.fn(() => false),
+    getShadowCoreStatus: vi.fn(() => status),
+    subscribeShadowCore: vi.fn((cb: (s: { state: string; progress: number; error: string | null }) => void) => {
+      listeners.add(cb);
+      return () => {
+        listeners.delete(cb);
+      };
+    }),
+    setStatus(next: string, error: string | null = null) {
+      status = { state: next, progress: next === "ready" ? 1 : status.progress, error };
+      listeners.forEach((l) => l(status));
+    },
+  };
+});
+vi.mock("@/services/shadowCoreEngine", () => ({
+  SHADOW_CORE_MODEL_ID: "shadow-core-1.7b",
+  isShadowCoreLoaded: scMock.isShadowCoreLoaded,
+  getShadowCoreStatus: scMock.getShadowCoreStatus,
+  loadShadowCore: scMock.loadShadowCore,
+  subscribeShadowCore: scMock.subscribeShadowCore,
+  unloadShadowCore: vi.fn(async () => {}),
+  deleteShadowCoreCache: vi.fn(async () => {}),
+  generateShadowCoreChat: vi.fn(async () => ({ content: "" })),
+  scMock,
+}));
+
 import {
   getBackgroundInstallSnapshot,
   getInstallDecision,
@@ -69,6 +108,8 @@ import {
   __resetInstallLatchesForTests,
 } from "@/offline/BackgroundInstall";
 import { STARTER_LOCAL_MODEL } from "@/ai/ModelRegistry";
+import { SHADOW_CORE_MODEL_ID } from "@/ai/shadowCoreModel";
+import { scMock } from "@/services/shadowCoreEngine";
 
 const DECISION_KEY = (uid: string) => `shadowtalk.bginstall.decision.v1.${uid}`;
 const STATE_KEY = "shadowtalk.bginstall.state.v1";
@@ -98,6 +139,16 @@ describe("BackgroundInstall — one-time ask", () => {
       engineMock.setState("ready");
       return true;
     });
+    scMock.loadShadowCore.mockClear();
+    scMock.loadShadowCore.mockImplementation(async (onProgress?: (p: number, text?: string) => void) => {
+      scMock.setStatus("downloading");
+      onProgress?.(0.5, "Downloading the model…");
+      scMock.setStatus("ready");
+      onProgress?.(1, "Downloading the model…");
+      return true;
+    });
+    scMock.isShadowCoreLoaded.mockReturnValue(false);
+    scMock.setStatus("idle");
     accessMock.setPreferLocal.mockClear();
   });
 
@@ -114,25 +165,22 @@ describe("BackgroundInstall — one-time ask", () => {
     expect(readyEvents).toBe(0);
   });
 
-  it("accepting downloads the starter model and silently flips prefer-local on ready", async () => {
+  it("accepting downloads the starter model (wllama) and silently flips prefer-local on ready", async () => {
     recordInstallDecision("u-accept", true);
     await vi.waitFor(() => {
       expect(getBackgroundInstallSnapshot().phase).toBe("ready");
     });
 
-    expect(engineMock.initialize).toHaveBeenCalledTimes(1);
-    expect(engineMock.initialize.mock.calls[0][1]).toBe(STARTER_LOCAL_MODEL.id);
+    expect(scMock.loadShadowCore).toHaveBeenCalledTimes(1);
+    expect(scMock.loadShadowCore.mock.calls[0][1]).toBe(SHADOW_CORE_MODEL_ID);
     expect(accessMock.setPreferLocal).toHaveBeenCalledWith("u-accept", true);
-    expect(getBackgroundInstallSnapshot().modelId).toBe("engine-loaded-model");
+    expect(getBackgroundInstallSnapshot().modelId).toBe(SHADOW_CORE_MODEL_ID);
     expect(readyEvents).toBe(1);
     expect(getInstallDecision("u-accept")).toBe("accepted");
   });
 
   it("does not flip prefer-local when the install fails, and supports retry", async () => {
-    engineMock.initialize.mockImplementation(async () => {
-      engineMock.setState("error");
-      return false;
-    });
+    scMock.loadShadowCore.mockRejectedValueOnce(new Error("Failed to download shard 2 — network error"));
 
     recordInstallDecision("u-fail", true);
     await vi.waitFor(() => {
@@ -144,10 +192,6 @@ describe("BackgroundInstall — one-time ask", () => {
     expect(getBackgroundInstallSnapshot().error).toBeTruthy();
 
     // Retry succeeds → flip happens on the successful run.
-    engineMock.initialize.mockImplementation(async () => {
-      engineMock.setState("ready");
-      return true;
-    });
     await startBackgroundInstall("u-fail");
     expect(getBackgroundInstallSnapshot().phase).toBe("ready");
     expect(accessMock.setPreferLocal).toHaveBeenCalledWith("u-fail", true);
@@ -155,7 +199,7 @@ describe("BackgroundInstall — one-time ask", () => {
   });
 
   it("adopts an already-running install instead of racing a second engine", async () => {
-    engineMock.setState("downloading");
+    scMock.setStatus("downloading");
     const startPromise = startBackgroundInstall("u-adopt");
     // Wait until the adopt branch has actually subscribed (snapshot shows
     // "downloading" before the engine finishes) — startBackgroundInstall is
@@ -163,12 +207,12 @@ describe("BackgroundInstall — one-time ask", () => {
     await vi.waitFor(() => {
       expect(getBackgroundInstallSnapshot().phase).toBe("downloading");
     });
-    expect(engineMock.initialize).not.toHaveBeenCalled();
+    expect(scMock.loadShadowCore).not.toHaveBeenCalled();
 
-    engineMock.setState("ready");
+    scMock.setStatus("ready");
     await startPromise;
 
-    expect(engineMock.initialize).not.toHaveBeenCalled();
+    expect(scMock.loadShadowCore).not.toHaveBeenCalled();
     expect(getBackgroundInstallSnapshot().phase).toBe("ready");
     expect(accessMock.setPreferLocal).toHaveBeenCalledWith("u-adopt", true);
     expect(readyEvents).toBe(1);
@@ -186,8 +230,7 @@ describe("BackgroundInstall — one-time ask", () => {
 
     await startBackgroundInstall("u-resume");
 
-    expect(engineMock.initialize).toHaveBeenCalledTimes(1);
-    expect(engineMock.initialize.mock.calls[0][1]).toBe(STARTER_LOCAL_MODEL.id);
+    expect(scMock.loadShadowCore).toHaveBeenCalledTimes(1);
     expect(getBackgroundInstallSnapshot().phase).toBe("ready");
     expect(accessMock.setPreferLocal).toHaveBeenCalledWith("u-resume", true);
   });
@@ -203,14 +246,13 @@ describe("BackgroundInstall — one-time ask", () => {
   });
 
   it("treats an engine that is already loaded as an immediate ready state", async () => {
-    engineMock.isLoaded.mockReturnValue(true);
-    engineMock.getCurrentModelId.mockReturnValue("already-loaded");
+    scMock.isShadowCoreLoaded.mockReturnValue(true);
 
     await startBackgroundInstall("u-loaded");
 
-    expect(engineMock.initialize).not.toHaveBeenCalled();
+    expect(scMock.loadShadowCore).not.toHaveBeenCalled();
     expect(getBackgroundInstallSnapshot().phase).toBe("ready");
-    expect(getBackgroundInstallSnapshot().modelId).toBe("already-loaded");
+    expect(getBackgroundInstallSnapshot().modelId).toBe(SHADOW_CORE_MODEL_ID);
     expect(readyEvents).toBe(0);
   });
 
@@ -240,10 +282,7 @@ describe("BackgroundInstall — one-time ask", () => {
 
   it("an armed auto-retry surfaces as retrying=true and clears when the install runs again", async () => {
     // The failing error must be network-shaped for the auto-retry ladder.
-    engineMock.initialize.mockImplementation(async () => {
-      engineMock.setState("error");
-      throw new Error("Failed to download shard 2 — network error");
-    });
+    scMock.loadShadowCore.mockRejectedValueOnce(new Error("Failed to download shard 2 — network error"));
 
     recordInstallDecision("u-retryflag", true);
     await vi.waitFor(() => {
@@ -254,10 +293,6 @@ describe("BackgroundInstall — one-time ask", () => {
     expect(getBackgroundInstallSnapshot().error).toContain("Retrying automatically in 15s");
 
     // A manual retry (or the auto-retry firing) clears the flag.
-    engineMock.initialize.mockImplementation(async () => {
-      engineMock.setState("ready");
-      return true;
-    });
     await startBackgroundInstall("u-retryflag");
     expect(getBackgroundInstallSnapshot().phase).toBe("ready");
     expect(getBackgroundInstallSnapshot().retrying).toBe(false);

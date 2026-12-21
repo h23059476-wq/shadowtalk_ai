@@ -17,6 +17,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LocalModelDefinition } from "@/ai/ModelRegistry";
+import { SHADOW_CORE_MODEL_ID } from "@/ai/shadowCoreModel";
 import { getPreferLocal, setPreferLocal } from "@/lib/aiAccessMode";
 import {
   chatModelOptions,
@@ -24,6 +25,11 @@ import {
   resolvePrimaryLocalModel,
 } from "@/lib/localModelCatalog";
 import { hasModelInCache, switchActiveModel } from "@/services/modelManager";
+import {
+  getShadowCoreStatus,
+  subscribeShadowCore,
+  type ShadowCoreStatus,
+} from "@/services/shadowCoreEngine";
 import { localInferenceEngine, type LocalEngineState } from "@/offline/LocalInferenceEngine";
 
 export interface LocalChatModelOption {
@@ -44,6 +50,7 @@ export function useLocalChatModels(menuOpen: boolean, uid?: string) {
   const [options, setOptions] = useState<LocalChatModelOption[]>([]);
   const [engineState, setEngineState] = useState<LocalEngineState>(localInferenceEngine.getState());
   const [engineModelId, setEngineModelId] = useState<string>(localInferenceEngine.getCurrentModelId());
+  const [scStatus, setScStatus] = useState<ShadowCoreStatus>(getShadowCoreStatus());
   const [localPreferred, setLocalPreferred] = useState<boolean>(() => getPreferLocal(routingUid));
   const [switchingId, setSwitchingId] = useState<string | null>(null);
   const mountedRef = useRef(true);
@@ -61,21 +68,29 @@ export function useLocalChatModels(menuOpen: boolean, uid?: string) {
     );
     const engineLoaded = localInferenceEngine.isLoaded();
     const activeId = localInferenceEngine.getCurrentModelId();
+    const scActive = scStatus.state === "ready" || scStatus.state === "generating";
     setOptions(
       defs.map((def: LocalModelDefinition) => ({
         id: def.id,
         displayName: def.displayName,
         sizeMB: def.approxStorageRequirementMB,
         downloaded: isModelDownloaded(def.id, cachedIds),
-        active: engineLoaded && activeId === def.id,
+        active: def.id === SHADOW_CORE_MODEL_ID
+          ? scActive
+          : engineLoaded && activeId === def.id,
       })),
     );
-  }, [routingUid]);
+  }, [routingUid, scStatus]);
 
   // Engine state changes → keep the active row + trigger label honest. A
   // finished background install flips a model to downloaded, so re-list then.
   useEffect(() => {
     mountedRef.current = true;
+    const unsubSc = subscribeShadowCore((s) => {
+      if (!mountedRef.current) return;
+      setScStatus(s);
+      if (s.state === "ready") void refresh();
+    });
     const unsub = localInferenceEngine.subscribe((state) => {
       if (!mountedRef.current) return;
       setEngineState(state);
@@ -84,6 +99,7 @@ export function useLocalChatModels(menuOpen: boolean, uid?: string) {
     });
     return () => {
       mountedRef.current = false;
+      unsubSc();
       unsub();
     };
   }, [refresh]);
@@ -138,7 +154,10 @@ export function useLocalChatModels(menuOpen: boolean, uid?: string) {
   /** The local model the trigger should name when local routing is on. */
   const selectedLocalModel: LocalChatModelOption | null = localPreferred
     ? (() => {
-        const def = resolvePrimaryLocalModel(engineModelId);
+        const scActive = scStatus.state === "ready" || scStatus.state === "generating";
+        const def = resolvePrimaryLocalModel(
+          scActive ? SHADOW_CORE_MODEL_ID : engineModelId,
+        );
         if (!def) return null;
         const option = options.find((o) => o.id === def.id);
         return {

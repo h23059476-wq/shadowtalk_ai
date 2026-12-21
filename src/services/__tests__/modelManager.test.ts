@@ -59,6 +59,16 @@ vi.mock("@/offline/BackgroundInstall", () => ({
   })),
 }));
 
+vi.mock("@/services/shadowCoreEngine", () => ({
+  SHADOW_CORE_MODEL_ID: "shadow-core-1.7b",
+  isShadowCoreCached: vi.fn(async () => false),
+  getShadowCoreStatus: vi.fn(() => ({ state: "idle", progress: 0, error: null })),
+  loadShadowCore: vi.fn(async () => false),
+  unloadShadowCore: vi.fn(async () => {}),
+  deleteShadowCoreCache: vi.fn(async () => {}),
+  generateShadowCoreChat: vi.fn(async () => ({ content: "" })),
+}));
+
 vi.mock("@/offline/LocalInferenceEngine", () => ({
   localInferenceEngine: {
     isLoaded: vi.fn(),
@@ -396,7 +406,7 @@ describe("OpenAI-compatible surfaces", () => {
     engineMock.isLoaded.mockReturnValue(false);
     cacheMock.mockResolvedValue(false);
     const res = await generateChatCompletion([{ role: "user", content: "hi" }]);
-    expect(res.error).toMatch(/not cached yet|downloading in the background/i);
+    expect(res.error).toMatch(/Shadow-Core-1\.7B is not downloaded/i);
     expect(engineMock.generate).not.toHaveBeenCalled();
   });
 

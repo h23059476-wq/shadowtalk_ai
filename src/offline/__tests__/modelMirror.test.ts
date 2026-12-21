@@ -20,7 +20,11 @@ import {
   __setMirrorTemplateForTests,
 } from "@/offline/modelMirror";
 
-const REGISTRY_IDS = new Set(Object.keys(MODEL_REGISTRY));
+const REGISTRY_IDS = new Set(
+  // Shadow-Core-1.7B is a GGUF (wllama) — it never rides the web-llm app
+  // config, so mirror-contract assertions cover the MLC registry ids only.
+  Object.keys(MODEL_REGISTRY).filter((id) => !id.startsWith("shadow-core")),
+);
 
 describe("modelMirror — template contract", () => {
   afterEach(() => {
@@ -120,6 +124,8 @@ describe("modelMirror — template contract", () => {
       expect(rec.model.startsWith("https://mirror.example.com/")).toBe(true);
       expect(rec.model).toContain("/resolve/");
     }
+    // The GGUF id never appears in a web-llm app config.
+    expect(cfg!.model_list.some((r) => r.model_id === "shadow-core-1.7b")).toBe(false);
   });
 
   it("keeps non-registry prebuilt records untouched", () => {

@@ -26,6 +26,7 @@ import {
   HIGH_TIER_LOCAL_MODEL,
   LOW_TIER_LOCAL_MODEL,
   QWEN25_3B_LOCAL_MODEL,
+  SHADOW_CORE_LOCAL_MODEL,
   SMOLLM2_1_7B_LOCAL_MODEL,
   MODEL_REGISTRY,
   getLocalModelDefinition,
@@ -35,7 +36,13 @@ import {
   type LocalModelDefinition,
 } from "@/ai/ModelRegistry";
 
-export type ModelTierId = "embeddings" | "instant" | "ultralight" | "powerhouse" | "coder";
+export type ModelTierId =
+  | "shadow-core"
+  | "embeddings"
+  | "instant"
+  | "ultralight"
+  | "powerhouse"
+  | "coder";
 export type ModelTierBadge = "auto-cache-now" | "auto-cache-background" | "on-demand";
 
 export interface ModelTierEntry {
@@ -68,74 +75,21 @@ export interface ModelTier {
  */
 export const MODEL_TIERS: ModelTier[] = [
   {
-    id: "embeddings",
-    label: "Embeddings",
+    id: "shadow-core",
+    label: "Shadow-Core-1.7B",
     description:
-      "Local vector memory for RAG. Cached immediately on first visit — small and instant.",
-    badge: "auto-cache-now",
-    approxDownloadMB: EMBEDDING_MODEL_S.approxStorageRequirementMB,
-    requiresWebGPU: true,
-    models: [
-      { id: EMBEDDING_MODEL_S.id, role: "primary" },
-      { id: EMBEDDING_MODEL_M.id, role: "alternative" },
-    ],
-  },
-  {
-    id: "instant",
-    label: "Instant Default Chat",
-    description:
-      "Your everyday private chat model, streamed down in the background on first load.",
-    badge: "auto-cache-background",
-    approxDownloadMB: DEFAULT_LOCAL_MODEL.approxStorageRequirementMB,
-    requiresWebGPU: true,
-    models: [
-      { id: DEFAULT_LOCAL_MODEL.id, role: "primary" },
-      { id: SMOLLM2_1_7B_LOCAL_MODEL.id, role: "alternative" },
-    ],
-  },
-  {
-    id: "ultralight",
-    label: "Ultra-light",
-    description:
-      "Safety net for very weak devices (≤2GB RAM). Also the tier served by the self-hosted mirror.",
+      "Our own fastest offline mode — the one and only downloadable on-device model. Runs on every device via llama.cpp (CPU), identity shield baked in.",
     badge: "on-demand",
-    approxDownloadMB: LOW_TIER_LOCAL_MODEL.approxStorageRequirementMB,
-    requiresWebGPU: true,
-    models: [{ id: LOW_TIER_LOCAL_MODEL.id, role: "primary" }],
-  },
-  {
-    id: "powerhouse",
-    label: "Desktop Powerhouse",
-    description:
-      "The strongest on-device chat. One-click download, needs WebGPU + 8GB RAM.",
-    badge: "on-demand",
-    approxDownloadMB: HIGH_TIER_LOCAL_MODEL.approxStorageRequirementMB,
-    requiresWebGPU: true,
-    minDeviceMemoryGB: 8,
-    models: [
-      { id: QWEN25_3B_LOCAL_MODEL.id, role: "primary" },
-      { id: HIGH_TIER_LOCAL_MODEL.id, role: "alternative" },
-    ],
-  },
-  {
-    id: "coder",
-    label: "Code IDE Specialist",
-    description:
-      "Qwen2.5-Coder for in-IDE completion and refactors. The 1.5B variant fits lower-spec devices.",
-    badge: "on-demand",
-    approxDownloadMB: CODER_3B_LOCAL_MODEL.approxStorageRequirementMB,
-    requiresWebGPU: true,
-    models: [
-      { id: CODER_3B_LOCAL_MODEL.id, role: "primary" },
-      { id: CODER_1_5B_LOCAL_MODEL.id, role: "low-spec-option" },
-    ],
+    approxDownloadMB: SHADOW_CORE_LOCAL_MODEL.approxStorageRequirementMB,
+    requiresWebGPU: false,
+    models: [{ id: SHADOW_CORE_LOCAL_MODEL.id, role: "primary" }],
   },
 ];
 
-/** The tier auto-cached immediately on first visit. */
-export const AUTO_CACHE_NOW_TIERS: ModelTierId[] = ["embeddings"];
-/** The tier auto-cached in the background after the UI mounts. */
-export const AUTO_CACHE_BACKGROUND_TIERS: ModelTierId[] = ["instant"];
+/** The tier auto-cached immediately on first visit — none: single-model catalog. */
+export const AUTO_CACHE_NOW_TIERS: ModelTierId[] = [];
+/** The tier auto-cached in the background after the UI mounts — none. */
+export const AUTO_CACHE_BACKGROUND_TIERS: ModelTierId[] = [];
 
 /** Resolve a tier entry's definition. */
 export function getTierModelDefinition(entry: ModelTierEntry): LocalModelDefinition | undefined {
@@ -183,6 +137,7 @@ export {
   pickLocalModelForDevice,
   pickEmbeddingModelForDevice,
   STARTER_LOCAL_MODEL,
+  SHADOW_CORE_LOCAL_MODEL,
   DEFAULT_LOCAL_MODEL,
   LOW_TIER_LOCAL_MODEL,
   SMOLLM2_1_7B_LOCAL_MODEL,

@@ -71,7 +71,11 @@ function formatSourceLabel(source: string, provider?: string, modelUsed?: string
     case "shared":
       return "via ShadowTalk shared";
     case "local":
-      return modelUsed ? `On-device · private (${modelUsed})` : "On-device · private";
+      // Friendly label for the single-model catalog (the raw engine id
+      // "shadow-core-1.7b" reads worse than the product name).
+      return modelUsed
+        ? `On-device · private (${modelUsed === "shadow-core-1.7b" ? "Shadow-Core-1.7B" : modelUsed})`
+        : "On-device · private";
     case "omniroute":
       return "via OmniRoute";
     case "free":
