@@ -228,7 +228,7 @@ const HeroSection = () => {
           </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-2">
-            {["🤖 Guest chat — no signup", "🔑 16+ provider BYOK", "📶 Offline WebGPU models", "🔒 AES-256 Private Mode", "🛠️ Agentic IDE"].map(
+            {["🤖 Guest chat — no signup", "🔑 16+ provider BYOK", "📶 Offline on-device AI", "🔒 AES-256 Private Mode", "🛠️ Agentic IDE"].map(
               (badge) => (
                 <div
                   key={badge}

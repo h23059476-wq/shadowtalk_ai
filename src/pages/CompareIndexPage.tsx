@@ -136,8 +136,8 @@ const CompareIndexPage = () => {
           </h2>
           <p className="text-sm sm:text-base text-foreground/85 leading-relaxed">
             ShadowTalk is the first AI chat in a browser that works offline and syncs when you're back — and it has
-            limits we publish rather than bury: the first visit and model download need a connection (WebGPU,
-            Chrome/Edge 113+), on-device models are practical up to ~3B while cloud frontier models stay stronger
+            limits we publish rather than bury: the first visit and model download need a connection (a modern
+            browser — no WebGPU needed), the on-device model is a tuned 1.7B while cloud frontier models stay stronger
             for heavy reasoning, default chats are stored server-side when Private Mode is off (E2EE AES-256-GCM
             when it's on), free shared-mode requests transit ShadowTalk's server, and BYOK users pay their provider
             directly at cost. Every comparison page scores us by the same yardstick we score competitors.

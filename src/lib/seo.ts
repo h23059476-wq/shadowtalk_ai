@@ -87,7 +87,7 @@ export const PAGE_SEO: Record<string, PageMeta> = {
   pricing: {
     title: "Pricing — Free Tier & Founder Lifetime",
     description:
-      "Start free: instant guest chat with daily shared limits and offline on-device WebGPU models. One one-time Founder Lifetime payment unlocks unlimited 16+ provider BYOK at cost, Deep Research, Artifacts & Canvas, 3B/Coder models, the Hybrid Router, Private Mode and the IDE.",
+      "Start free: instant guest chat with daily shared limits and the on-device model (Shadow-Core-1.7B) that runs offline — no WebGPU needed. One one-time Founder Lifetime payment unlocks unlimited 16+ provider BYOK at cost, Deep Research, Artifacts & Canvas, the Hybrid Router, Private Mode and the IDE.",
     canonical: `${SITE_URL}/pricing`,
   },
   docs: {
@@ -111,7 +111,7 @@ export const PAGE_SEO: Record<string, PageMeta> = {
   blog: {
     title: "Blog — BYOK, Offline AI & Agentic Workflows",
     description:
-      "Practical posts from the ShadowTalk team: BYOK setups, offline WebGPU models, encrypted chat and agentic workflows — one real question answered per post, no fluff.",
+      "Practical posts from the ShadowTalk team: BYOK setups, offline on-device AI, encrypted chat and agentic workflows — one real question answered per post, no fluff.",
     canonical: `${SITE_URL}/blog`,
   },
   "offline-ai-chat": {
@@ -129,7 +129,7 @@ export const PAGE_SEO: Record<string, PageMeta> = {
   "run-llm-in-browser": {
     title: "Run an LLM in Your Browser — WebGPU, No Install",
     description:
-      "Run Llama 3.2, Qwen 2.5 and SmolLM2 in your browser with WebGPU: no install, no server, resumable model downloads, device-tiered models and automatic cloud fallback. Free.",
+      "Run Shadow-Core-1.7B — ShadowTalk's own fine-tuned offline model — in your browser: no install, no server, one ~1.05GB download, CPU inference without WebGPU, resumable download and automatic cloud fallback. Free.",
     canonical: `${SITE_URL}/run-llm-in-browser`,
   },
   compare: {
@@ -171,7 +171,7 @@ export const PAGE_SEO: Record<string, PageMeta> = {
   "webgpu-ai-chat": {
     title: "WebGPU AI Chat — How a Browser Tab Runs an LLM",
     description:
-      "How WebGPU lets a browser tab run a language model on your GPU: browser support (Chrome/Edge 113+), device tiers, why weights come from our own infrastructure, honest limits.",
+      "How a browser tab runs a language model: the WebGPU layer explained, ShadowTalk's CPU path (no WebGPU needed), where the weights come from, honest limits.",
     canonical: `${SITE_URL}/webgpu-ai-chat`,
   },
   "local-vs-cloud-ai": {

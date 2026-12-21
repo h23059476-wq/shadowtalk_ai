@@ -18,10 +18,11 @@ export function FreeTierLimitsStrip({ className = "", showUpgradeLink = true }: 
         <div className="min-w-0">
           <p className="text-foreground/90 font-medium">Free to start — Founder Lifetime for the full stack</p>
           <p>
-            Guest chat works instantly with daily shared limits, and 0.5B–1B
-            on-device models run offline in your browser. One one-time Founder
-            Lifetime payment unlocks unlimited BYOK, Deep Research,
-            Artifacts & Canvas, 3B/Coder models, Private Mode and the IDE.
+            Guest chat works instantly with daily shared limits, and the
+            on-device model (Shadow-Core-1.7B) runs offline in your browser —
+            no WebGPU needed. One one-time Founder Lifetime payment unlocks
+            unlimited BYOK, Deep Research, Artifacts & Canvas, Private Mode and
+            the IDE.
           </p>
         </div>
       </div>

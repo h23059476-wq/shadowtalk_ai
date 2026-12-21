@@ -301,7 +301,7 @@ const LandingNavigation = ({ children }: LandingNavigationProps) => {
                             className="block text-neutral-300 hover:text-white transition-colors"
                           >
                             <p className="font-medium text-white">Private AI & Vault</p>
-                            <p className="text-xs text-neutral-500 mt-0.5">Optional on-device WebGPU models</p>
+                            <p className="text-xs text-neutral-500 mt-0.5">Optional on-device model — Shadow-Core-1.7B</p>
                           </Link>
 
                           <Link

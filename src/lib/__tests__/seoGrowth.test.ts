@@ -326,7 +326,7 @@ describe("seo growth: guide fleet + llms-full.txt (GEO)", () => {
     // entity facts
     expect(llmsFull).toContain("Zain Ahmed Fahad Patel");
     expect(llmsFull).toContain("https://www.shadowtalk-ai.com/founder");
-    expect(llmsFull).toContain("Last updated: 2026-12-07");
+    expect(llmsFull).toContain("Last updated: 2026-12-21");
     // privacy + honesty facts
     expect(llmsFull).toContain("AES-256-GCM");
     expect(llmsFull).toContain("stored server-side");
@@ -336,8 +336,8 @@ describe("seo growth: guide fleet + llms-full.txt (GEO)", () => {
       expect(llmsFull).toContain(`${SITE_URL}${href}`);
     }
     // specs sheet
-    expect(llmsFull).toContain("Llama-3.2-1B-Instruct 880MB/1.1GB");
-    expect(llmsFull).toContain("Chrome or Edge 113+");
+    expect(llmsFull).toContain("Shadow-Core-1.7B ~1.05GB (Q4_K_M)");
+    expect(llmsFull).toContain("no WebGPU required");
   });
 
   it("llms.txt links the full dump", () => {

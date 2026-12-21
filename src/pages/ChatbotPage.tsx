@@ -1748,11 +1748,11 @@ Structure and Content Guidelines:
           return localResult.content || undefined;
         }
 
-        // WebGPU-less device (or web-llm engine never activated): the Tier-1
-        // HF transformers worker — Qwen2.5 q4 on WASM — is the ONLY on-device
-        // chat path here. Runs ONLINE and OFFLINE alike (cached weights need
-        // no network); only engages when its weights are ALREADY cached
-        // (explicit installs; never a surprise multi-hundred-MB download).
+        // Legacy path (or web-llm engine never activated): the HF transformers
+        // worker — Qwen2.5 q4 on WASM — still answers on devices that cached
+        // it BEFORE the single-model catalog (it is no longer installable).
+        // Runs ONLINE and OFFLINE alike (cached weights need no network);
+        // never a surprise multi-hundred-MB download.
         {
           const { generateHfChatFallback } = await import("@/services/modelManager");
           const hfFallback = await generateHfChatFallback(fitMessagesToLocal(cloudMessages), {

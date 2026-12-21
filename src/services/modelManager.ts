@@ -313,9 +313,10 @@ export interface ChatCompletionOptions {
 }
 
 /**
- * Tier-1 fallback: run the request on the HF transformers worker (Qwen2.5
- * 0.5B/1.5B q4) when the web-llm engine cannot serve it — WebGPU missing,
- * model not cached, or activation failed. Only engages when an HF chat
+ * Tier-1 fallback: run the request on the legacy HF transformers worker
+ * (Qwen2.5 0.5B/1.5B q4 — devices that cached it before the single-model
+ * catalog; no longer installable) when the wllama engine cannot serve it.
+ * Only engages when an HF chat
  * model is ALREADY cached (installs are explicit Offline Model Manager
  * actions — no surprise multi-hundred-MB downloads mid-chat).
  */
@@ -363,9 +364,10 @@ async function tryHfChatFallback(
 }
 
 /**
- * Public Tier-1 fallback for the main chat page: run the request on the HF
- * transformers worker (Qwen2.5 0.5B/1.5B q4, WASM-capable) when the web-llm
- * engine cannot serve it. Only engages when an HF chat model is ALREADY
+ * Public Tier-1 fallback for the main chat page: run the request on the
+ * legacy HF transformers worker (Qwen2.5 0.5B/1.5B q4 — devices that cached
+ * it before the single-model catalog) when the wllama engine cannot serve
+ * it. Only engages when an HF chat model is ALREADY
  * cached — explicit installs only, never a surprise download. Returns null
  * when no cached HF chat model exists (caller keeps its own fallback chain).
  */

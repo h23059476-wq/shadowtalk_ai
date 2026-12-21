@@ -36,10 +36,9 @@ export interface HardwareCapabilities {
 // =============================================================================
 // HARDWARE TIER DEFINITIONS
 // =============================================================================
-// Low (4GB RAM, no GPU): Basic chat only - Llama 3.2 1B
-// Mid (8GB RAM): Good reasoning - Llama 3.2 3B  
-// High (16GB+ RAM, GPU): Full capability - Llama 3.1 8B
-// Enterprise (32GB+ RAM, RTX): Expert mode - Mistral 7B / Qwen 7B
+// Single-model catalog: every device gets Shadow-Core-1.7B (wllama, CPU —
+// no WebGPU requirement). The per-tier model lists below are legacy MLC ids
+// kept only for maxModelSize math and already-cached device compatibility.
 // =============================================================================
 
 const MODEL_TIERS = {

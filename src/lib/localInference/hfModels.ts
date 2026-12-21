@@ -4,7 +4,8 @@
  * THREE zero-cost, on-device pipelines (requirement spec):
  *   a. feature-extraction  → mxbai-embed-xsmall-v1   (local vector RAG)
  *   b. ASR                 → whisper-tiny.en         (offline voice input)
- *   c. text-generation     → Qwen2.5-0.5B / 1.5B q4  (offline fallback chat)
+ *   c. text-generation     → Qwen2.5-0.5B / 1.5B q4  (legacy chat fallback —
+ *      devices that cached it before the single-model catalog; not installable)
  *
  * Every entry is a real Hugging Face Hub repo with ONNX weights verified for
  * transformers.js (the v3 docs use mxbai/whisper/Qwen onnx-community repos in

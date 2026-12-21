@@ -15,9 +15,9 @@ import { localInferenceEngine } from "@/offline/LocalInferenceEngine";
 /**
  * The one-time background-install ask.
  *
- * Shown once per account on the chat page: "Install private AI in
- * background? ~600MB". Accepting streams the starter model's shards down in
- * the background (resumable — WebLLM caches per-shard) while the user keeps
+ * Shown once per account on the chat page: "Install your private AI in
+ * background? ~1.05GB". Accepting downloads Shadow-Core-1.7B through the
+ * wllama engine (OPFS-cached, resumable) while the user keeps
  * chatting via BYOK/escalation; when it lands, chat silently flips to
  * on-device (see BackgroundInstall) and this collapses into a small progress
  * pill, then disappears. Declining is remembered and the Settings → Offline
@@ -145,7 +145,7 @@ export function PrivateAiBanner({ userId }: { userId: string }) {
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">Install your private AI in the background?</p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            ~0.6–1.1GB, one time depending on your device. Your chats stay on this device — nothing
+            ~1.05GB, one time — Shadow-Core-1.7B, our fastest offline mode. Your chats stay on this device — nothing
             is sent to a server. Keep chatting while it downloads; private mode switches on
             automatically.
           </p>

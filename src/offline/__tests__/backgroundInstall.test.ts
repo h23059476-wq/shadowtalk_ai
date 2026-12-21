@@ -109,7 +109,6 @@ import {
 } from "@/offline/BackgroundInstall";
 import { STARTER_LOCAL_MODEL } from "@/ai/ModelRegistry";
 import { SHADOW_CORE_MODEL_ID } from "@/ai/shadowCoreModel";
-import { scMock } from "@/services/shadowCoreEngine";
 
 const DECISION_KEY = (uid: string) => `shadowtalk.bginstall.decision.v1.${uid}`;
 const STATE_KEY = "shadowtalk.bginstall.state.v1";

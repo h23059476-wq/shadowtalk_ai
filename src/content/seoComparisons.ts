@@ -144,7 +144,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       {
         question: "Can ChatGPT work offline?",
         answer:
-          "No. ChatGPT is a cloud service — prompts and responses are generated on OpenAI's servers, so without internet neither the web app nor the mobile app can produce an answer. If you need offline AI chat, you need an on-device model like ShadowTalk's WebGPU mode, LM Studio, or Ollama.",
+          "No. ChatGPT is a cloud service — prompts and responses are generated on OpenAI's servers, so without internet neither the web app nor the mobile app can produce an answer. If you need offline AI chat, you need an on-device model like ShadowTalk's offline mode, LM Studio, or Ollama.",
       },
       {
         question: "Is ShadowTalk AI really free where ChatGPT charges?",
@@ -209,13 +209,13 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       },
       {
         dimension: "Model library",
-        shadowtalk: "Curated WebGPU-ready set: Qwen 2.5, Llama 3.2, SmolLM2 (0.5B-3B)",
+        shadowtalk: "One tuned model: Shadow-Core-1.7B — our own fine-tune (Q4_K_M GGUF, CPU inference)",
         them: "Thousands of GGUF models, including 70B-class on suitable hardware",
         edge: "them",
       },
       {
         dimension: "Hardware ceiling",
-        shadowtalk: "What the browser + GPU can hold — practical up to ~3B-class models",
+        shadowtalk: "One tuned 1.7B on CPU — fast chat in a tab",
         them: "Hardware-sized: 13B-70B+ on big RAM/GPU machines",
         edge: "them",
       },
@@ -252,12 +252,12 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       {
         question: "Is ShadowTalk an LM Studio alternative?",
         answer:
-          "It's the browser-native alternative. LM Studio is a desktop app with a larger model ceiling; ShadowTalk runs WebGPU models inside a browser workspace with no install, adds automatic sync, cloud escalation for heavy tasks, research with citations, and an IDE. Use both: LM Studio for 70B-class local models on big hardware, ShadowTalk for everyday offline-capable chat that follows you across devices.",
+          "It's the browser-native alternative. LM Studio is a desktop app with a larger model ceiling; ShadowTalk runs a tuned on-device model inside a browser workspace with no install, adds automatic sync, cloud escalation for heavy tasks, research with citations, and an IDE. Use both: LM Studio for 70B-class local models on big hardware, ShadowTalk for everyday offline-capable chat that follows you across devices.",
       },
       {
         question: "Which is better for low-end machines?",
         answer:
-          "For very old machines, neither on-device option shines — LM Studio can run tiny GGUF models, and ShadowTalk's device-tiered registry offers a 600MB nano model for modest WebGPU devices, falling back to cloud chat when online. ShadowTalk pre-checks GPU features and storage quota before downloading anything.",
+          "For very old machines, neither on-device option shines — LM Studio can run tiny GGUF models, and ShadowTalk offers one optimized model (Shadow-Core-1.7B, ~1.05GB) that runs on CPU without WebGPU, falling back to cloud chat when online. ShadowTalk pre-checks storage quota before downloading anything.",
       },
       {
         question: "Do both work without internet?",
@@ -293,7 +293,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       {
         dimension: "Where your prompt is processed",
         shadowtalk:
-          "On your device (WebGPU mode) or at your chosen provider via BYOK — direct browser-to-provider, no ShadowTalk proxy",
+          "On your device (offline mode) or at your chosen provider via BYOK — direct browser-to-provider, no ShadowTalk proxy",
         them: "Proton servers — Lumo's security model documents decrypting the prompt server-side to answer",
         edge: "shadowtalk",
       },
@@ -346,7 +346,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       {
         question: "Is Proton Lumo really private?",
         answer:
-          "For stored history, yes — zero-access encryption means Proton can't read chats at rest. But its published security model describes decrypting your prompt on the server to generate an answer, so the prompt itself is visible to Lumo's servers in the moment. For 'nothing ever leaves my device', you need on-device inference — ShadowTalk's WebGPU mode or comparable local tools.",
+          "For stored history, yes — zero-access encryption means Proton can't read chats at rest. But its published security model describes decrypting your prompt on the server to generate an answer, so the prompt itself is visible to Lumo's servers in the moment. For 'nothing ever leaves my device', you need on-device inference — ShadowTalk's offline mode or comparable local tools.",
       },
       {
         question: "Does Proton Lumo work offline?",
@@ -452,7 +452,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       {
         question: "Is ShadowTalk just a web-llm-chat wrapper?",
         answer:
-          "No — it shares the WebLLM inference engine class (MLC), as does the whole browser-AI category, but ShadowTalk adds the missing layers: a device-tiered model registry with quota pre-checks, watchdogged inference workers, resumable per-shard downloads, offline queueing with catch-up sync, cloud escalation, and the workspace (research, missions, IDE) around it.",
+          "No — it runs local inference in the browser tab (the same WebAssembly engine class as the browser-AI category), but ShadowTalk adds the missing layers: a single-model catalog with quota pre-checks, watchdogged inference workers, resumable downloads, offline queueing with catch-up sync, cloud escalation, and the workspace (research, missions, IDE) around it.",
       },
       {
         question: "Which should a developer fork?",
@@ -511,7 +511,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       },
       {
         dimension: "Model library",
-        shadowtalk: "Curated WebGPU set, 0.5B-3B",
+        shadowtalk: "One tuned model: Shadow-Core-1.7B",
         them: "Large library: 7B-70B+ class models on suitable hardware",
         edge: "them",
       },
@@ -733,7 +733,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       {
         question: "Can Gemini run offline?",
         answer:
-          "No. Gemini is a cloud service — prompts are answered on Google's servers, so without a connection neither the web app nor the Android app can generate an answer. For offline AI chat you need an on-device model like ShadowTalk's WebGPU mode, or desktop tools like LM Studio and Ollama.",
+          "No. Gemini is a cloud service — prompts are answered on Google's servers, so without a connection neither the web app nor the Android app can generate an answer. For offline AI chat you need an on-device model like ShadowTalk's offline mode, or desktop tools like LM Studio and Ollama.",
       },
       {
         question: "Does Google train on my Gemini conversations?",
@@ -899,7 +899,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       },
       {
         dimension: "Works offline",
-        shadowtalk: "Yes — on-device WebGPU inference plus durable offline queue",
+        shadowtalk: "Yes — on-device CPU inference plus durable offline queue",
         them: "Yes — local inference by design",
         edge: "both",
       },
@@ -971,7 +971,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       },
       {
         dimension: "Runs models on the phone, offline",
-        shadowtalk: "Yes — device-tiered WebGPU models, zero network egress",
+        shadowtalk: "Yes — Shadow-Core-1.7B on-device (CPU), zero network egress",
         them: "Yes — GGUF models run fully on-device",
         edge: "both",
       },
@@ -1036,7 +1036,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       {
         question: "Do I need an app store for ShadowTalk on my phone?",
         answer:
-          "No — it's a PWA: open the site in a mobile browser, add it to the home screen, and the installed app runs offline with the device-tiered model. No store review, no APK sideloading, and updates arrive when you reload.",
+          "No — it's a PWA: open the site in a mobile browser, add it to the home screen, and the installed app runs offline with the on-device model. No store review, no APK sideloading, and updates arrive when you reload.",
       },
     ],
     related: [
@@ -1059,7 +1059,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
     rows: [
       {
         dimension: "Works offline",
-        shadowtalk: "Yes — after a one-time model download, on-device WebGPU inference with zero network egress",
+        shadowtalk: "Yes — after a one-time model download, on-device CPU inference with zero network egress",
         them: "No — the official chat app is cloud-only; every token is generated on DeepSeek's servers",
         edge: "shadowtalk",
       },
@@ -1158,7 +1158,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
     rows: [
       {
         dimension: "Works offline",
-        shadowtalk: "Yes — on-device WebGPU inference with zero network egress after a one-time download",
+        shadowtalk: "Yes — on-device CPU inference with zero network egress after a one-time download",
         them: "No — cloud-only; no connection means no answers",
         edge: "shadowtalk",
       },
@@ -1219,7 +1219,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       {
         question: "Can Microsoft Copilot work offline?",
         answer:
-          "No — Copilot is cloud-only, so without a connection it cannot answer. If you need offline AI chat, you need an on-device model: ShadowTalk's WebGPU mode in a browser tab, or desktop tools like LM Studio and Ollama.",
+          "No — Copilot is cloud-only, so without a connection it cannot answer. If you need offline AI chat, you need an on-device model: ShadowTalk's offline mode in a browser tab, or desktop tools like LM Studio and Ollama.",
       },
       {
         question: "Does Copilot train on my chats?",
@@ -1323,7 +1323,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       {
         question: "Does duck.ai work offline?",
         answer:
-          "No — it relays prompts to cloud models, so it needs a connection every time. For offline chat you need a model that runs on your device: ShadowTalk's WebGPU mode, LM Studio, Ollama or similar.",
+          "No — it relays prompts to cloud models, so it needs a connection every time. For offline chat you need a model that runs on your device: ShadowTalk's offline mode, LM Studio, Ollama or similar.",
       },
       {
         question: "Does duck.ai sync chats across devices?",
@@ -1356,7 +1356,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
     rows: [
       {
         dimension: "Works offline",
-        shadowtalk: "Yes — on-device WebGPU inference, zero network egress after a one-time download",
+        shadowtalk: "Yes — on-device CPU inference, zero network egress after a one-time download",
         them: "Not by default — Leo's models run on Brave's cloud; only a self-hosted custom model endpoint changes that",
         edge: "shadowtalk",
       },
@@ -1456,7 +1456,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
     rows: [
       {
         dimension: "Works offline",
-        shadowtalk: "Yes — after a one-time model download, on-device WebGPU inference with zero network egress",
+        shadowtalk: "Yes — after a one-time model download, on-device CPU inference with zero network egress",
         them: "No — every answer is generated on xAI's servers, so no connection means no answer",
         edge: "shadowtalk",
       },
@@ -1518,7 +1518,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
       {
         question: "Can Grok work offline?",
         answer:
-          "No. Grok is a cloud service — prompts are processed on xAI's servers, so without internet it produces nothing. If you need offline AI chat, you need an on-device model like ShadowTalk's WebGPU mode, LM Studio or Ollama. ShadowTalk also gives you cloud power via BYOK when you're back online.",
+          "No. Grok is a cloud service — prompts are processed on xAI's servers, so without internet it produces nothing. If you need offline AI chat, you need an on-device model like ShadowTalk's offline mode, LM Studio or Ollama. ShadowTalk also gives you cloud power via BYOK when you're back online.",
       },
       {
         question: "Is Grok free?",
@@ -1557,7 +1557,7 @@ export const SEO_COMPARISONS: Record<string, SeoComparison> = {
     rows: [
       {
         dimension: "Works offline",
-        shadowtalk: "Yes — after a one-time model download, on-device WebGPU inference with zero network egress",
+        shadowtalk: "Yes — after a one-time model download, on-device CPU inference with zero network egress",
         them: "No — a cloud aggregator; every answer is generated on Poe's servers",
         edge: "shadowtalk",
       },

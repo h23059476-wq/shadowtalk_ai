@@ -151,7 +151,7 @@ export default function DownloadPage() {
               </div>
               <div>
                 <p className="font-medium text-foreground mb-1">Offline AI (optional)</p>
-                <p className="text-muted-foreground">WebGPU-compatible GPU + ~800MB download for Llama-3.2-1B model. ~4GB for Llama-3.1-8B.</p>
+                <p className="text-muted-foreground">One model: Shadow-Core-1.7B (~1.05GB, downloaded once) — runs fully offline in the browser on CPU, no WebGPU required.</p>
               </div>
             </div>
           </div>

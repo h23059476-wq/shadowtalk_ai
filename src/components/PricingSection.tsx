@@ -14,7 +14,7 @@ const PRICING_POINTS = [
   {
     icon: Wallet,
     title: "Free — chat instantly",
-    body: "Open the workspace and chat as a guest — no signup, no card. Daily shared limits reset at midnight UTC, and 0.5B–1B on-device models run offline in your browser via WebGPU.",
+    body: "Open the workspace and chat as a guest — no signup, no card. Daily shared limits reset at midnight UTC, and the on-device model (Shadow-Core-1.7B) runs offline in your browser — no WebGPU needed.",
   },
   {
     icon: KeyRound,
@@ -24,7 +24,7 @@ const PRICING_POINTS = [
   {
     icon: Sparkles,
     title: "Founder Lifetime — one payment",
-    body: "One payment unlocks everything, forever: unlimited BYOK, Deep Research, Artifacts & Canvas, 3B/Coder on-device models, the Hybrid Router, and unlimited Workspaces.",
+    body: "One payment unlocks everything, forever: unlimited BYOK, Deep Research, Artifacts & Canvas, the Hybrid Router, and unlimited Workspaces.",
   },
   {
     icon: ShieldCheck,

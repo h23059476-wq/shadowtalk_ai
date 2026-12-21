@@ -1,5 +1,5 @@
 /**
- * Hardware & storage capability detection for the tiered model manager.
+ * Hardware & storage capability detection for the model manager.
  *
  * Answers three questions once per session (results are cached — adapter
  * requests are expensive):

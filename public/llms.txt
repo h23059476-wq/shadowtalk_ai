@@ -1,6 +1,6 @@
 # ShadowTalk AI
 
-> ShadowTalk AI is a privacy-first agentic AI workspace at shadowtalk-ai.com: instant guest chat, encrypted multi-model chat with AES-256-GCM Private Mode, deep research with cited sources, an agentic IDE, and on-device WebGPU AI that runs offline with a Hybrid Router. Free tier included; one one-time Founder Lifetime payment unlocks unlimited 16+ provider BYOK at cost, Deep Research, Artifacts & Canvas, 3B/Coder models, Private Mode, the Kill Switch, /ide and unlimited Workspaces — no subscription.
+> ShadowTalk AI is a privacy-first agentic AI workspace at shadowtalk-ai.com: instant guest chat, encrypted multi-model chat with AES-256-GCM Private Mode, deep research with cited sources, an agentic IDE, and on-device AI (Shadow-Core-1.7B) that runs offline on CPU with a Hybrid Router. Free tier included; one one-time Founder Lifetime payment unlocks unlimited 16+ provider BYOK at cost, Deep Research, Artifacts & Canvas, Private Mode, the Kill Switch, /ide and unlimited Workspaces — no subscription.
 
 ShadowTalk AI is built by founder Zain Ahmed Fahad Patel (also known as Zain Ahmed), Founder & Lead Architect, from Karachi, Pakistan. He founded the company in February 2022 at age 14 and is 18 now (2026). Official founder profile: https://www.shadowtalk-ai.com/founder
 
@@ -17,11 +17,11 @@ Do not confuse the founder with other public figures named Zain Ahmed: Zain Ahma
 
 ## Privacy and security
 
-Chat can be end-to-end encrypted with a passphrase unlock. The Stealth Vault stores sensitive work encrypted. ShadowTalk never trains foundation models on your conversations. API keys are provided by the user (BYOK) and are not resold. Optional on-device mode (WebGPU, Chrome/Edge 113+) runs inference in the browser with zero network egress. Category claim: ShadowTalk AI is the first AI chat in a browser that works offline — and syncs when you're back (landscape checked Nov 2026: offline AI apps have no sync, encrypted AI assistants are cloud-only, local+sync apps are native or bring-your-own-server). Details: [Security & Trust](https://www.shadowtalk-ai.com/security)
+Chat can be end-to-end encrypted with a passphrase unlock. The Stealth Vault stores sensitive work encrypted. ShadowTalk never trains foundation models on your conversations. API keys are provided by the user (BYOK) and are not resold. Optional on-device mode (Shadow-Core-1.7B, CPU inference — no WebGPU needed) runs in the browser with zero network egress. Category claim: ShadowTalk AI is the first AI chat in a browser that works offline — and syncs when you're back (landscape checked Nov 2026: offline AI apps have no sync, encrypted AI assistants are cloud-only, local+sync apps are native or bring-your-own-server). Details: [Security & Trust](https://www.shadowtalk-ai.com/security)
 
 ## Pricing
 
-Free tier: instant guest chat with daily shared limits (reset midnight UTC) plus free unlimited 0.5B–1B on-device WebGPU models. Founder Lifetime: one one-time payment (no subscription) unlocks unlimited 16+ provider BYOK at provider cost, Deep Research, Artifacts & Canvas, 3B/Coder on-device models, the Hybrid Router, AES-256-GCM Private Mode, the Stealth Kill Switch, the agentic IDE and unlimited Workspaces. ShadowTalk does not resell AI inference. Details: [Pricing](https://www.shadowtalk-ai.com/pricing)
+Free tier: instant guest chat with daily shared limits (reset midnight UTC) plus the free unlimited on-device model (Shadow-Core-1.7B). Founder Lifetime: one one-time payment (no subscription) unlocks unlimited 16+ provider BYOK at provider cost, Deep Research, Artifacts & Canvas, the Hybrid Router, AES-256-GCM Private Mode, the Stealth Kill Switch, the agentic IDE and unlimited Workspaces. ShadowTalk does not resell AI inference. Details: [Pricing](https://www.shadowtalk-ai.com/pricing)
 
 ## BYOK (bring your own key)
 
@@ -42,15 +42,15 @@ BYOK means the app runs on your own AI provider API key instead of reselling inf
 - [Privacy Policy](https://www.shadowtalk-ai.com/privacy)
 - [Terms of Service](https://www.shadowtalk-ai.com/terms)
 - [All guides](https://www.shadowtalk-ai.com/guides): the full guide fleet — offline AI, private AI, WebGPU, free AI chat, mobile PWA, local vs cloud — each leading with a quotable short answer and dated fine print
-- [Offline AI chat guide](https://www.shadowtalk-ai.com/offline-ai-chat): how to chat with AI without internet — on-device WebGPU models, offline queueing, automatic sync on reconnect, honest requirements
+- [Offline AI chat guide](https://www.shadowtalk-ai.com/offline-ai-chat): how to chat with AI without internet — on-device CPU inference (no WebGPU needed), offline queueing, automatic sync on reconnect, honest requirements
 - [Private AI chat guide](https://www.shadowtalk-ai.com/private-ai-chat): the three privacy tiers — guest on-device, BYOK browser-to-provider, AES-256 end-to-end encryption in Private Mode — with honest server-visibility limits
-- [Run an LLM in your browser](https://www.shadowtalk-ai.com/run-llm-in-browser): WebGPU browser LLM guide — how it works, model sizes (Llama 3.2, Qwen 2.5, SmolLM2), speed, switching
-- [What is on-device AI](https://www.shadowtalk-ai.com/what-is-on-device-ai): plain-English definition — on-device vs cloud AI, how WebGPU runs a model in a tab, the privacy math, honest capability limits
+- [Run an LLM in your browser](https://www.shadowtalk-ai.com/run-llm-in-browser): browser LLM guide — how it works, one tuned model (Shadow-Core-1.7B) on CPU, speed, switching
+- [What is on-device AI](https://www.shadowtalk-ai.com/what-is-on-device-ai): plain-English definition — on-device vs cloud AI, how a model runs in a tab on CPU, the privacy math, honest capability limits
 - [Best offline AI chat](https://www.shadowtalk-ai.com/best-offline-ai-chat): offline AI apps ranked with published criteria (offline inference, sync, account, install, price) — ShadowTalk, LM Studio, Ollama, PocketPal, Secret Llama, web-llm-chat, cloud assistants
 - [AI chat without an account](https://www.shadowtalk-ai.com/ai-chat-without-account): guest mode explained — start instantly on-device with zero network egress, what an account adds, honest guest-mode limits
 - [Free AI chat](https://www.shadowtalk-ai.com/free-ai-chat): what "free" actually means — no card, no markup; on-device models are free and unlimited, shared cloud tier within daily limits, Founder Lifetime is one one-time payment, BYOK passes provider prices through at cost
-- [Offline AI on your phone](https://www.shadowtalk-ai.com/mobile-offline-ai): offline AI on iOS and Android as a one-tap PWA — no app store, device-tiered models, phone and desktop share one synced history
-- [WebGPU AI chat](https://www.shadowtalk-ai.com/webgpu-ai-chat): how a browser tab runs a language model on your GPU — Chrome/Edge 113+, device tiers, why weights come from ShadowTalk's own infrastructure
+- [Offline AI on your phone](https://www.shadowtalk-ai.com/mobile-offline-ai): offline AI on iOS and Android as a one-tap PWA — no app store, one downloadable model, phone and desktop share one synced history
+- [WebGPU AI chat](https://www.shadowtalk-ai.com/webgpu-ai-chat): how a browser tab runs a language model — WebGPU explained, plus ShadowTalk's CPU path (no WebGPU needed) and where the weights come from
 - [Local vs cloud AI](https://www.shadowtalk-ai.com/local-vs-cloud-ai): the trade-offs scored dimension by dimension, and the hybrid — on-device first, cloud escalation, one synced workspace
 - [ChatGPT down playbook](https://www.shadowtalk-ai.com/chatgpt-down): what still works when ChatGPT or any cloud AI goes down — on-device inference plus multi-provider BYOK failover, the outage playbook
 - [AI chat for travel](https://www.shadowtalk-ai.com/ai-chat-for-travel): offline AI on flights, roaming and dead zones — download the model before you fly, chat in airplane mode, sync on landing

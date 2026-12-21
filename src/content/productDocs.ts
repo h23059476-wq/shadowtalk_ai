@@ -134,7 +134,7 @@ export const DOC_PRODUCT_PILLARS: DocFeatureItem[] = [
   {
     icon: "zap",
     title: "BYOK Multi-Provider Engine",
-    description: "Direct browser-to-provider streaming across 16+ providers with per-provider context budgeting and on-device WebGPU fallback.",
+    description: "Direct browser-to-provider streaming across 16+ providers with per-provider context budgeting and on-device (Shadow-Core-1.7B) fallback.",
     badge: "Core Engine",
   },
   {
@@ -414,7 +414,7 @@ export const DOC_DESKTOP: DocWorkspaceTopic[] = [
     title: "Progressive Web App (PWA)",
     items: [
       "Install ShadowTalk directly from your browser (Chrome, Edge, Safari) for a native window experience.",
-      "Supports offline launch with cached credentials and on-device WebGPU model execution.",
+      "Supports offline launch with cached credentials and on-device (Shadow-Core-1.7B) model execution.",
     ],
   },
   {
@@ -468,7 +468,7 @@ export const DOC_GLOSSARY: DocGlossaryItem[] = [
 export const DOC_FAQ: DocFaqItem[] = [
   {
     q: "What makes ShadowTalk different from standard chat tools?",
-    a: "ShadowTalk combines multi-model cloud intelligence (Groq Llama-3.3, DeepSeek R1, GPT-4o) with on-device WebGPU privacy, persistent Business Memory (/workspace), and a zero-cloud encrypted telemetry journal (/shadow-memory).",
+    a: "ShadowTalk combines multi-model cloud intelligence (Groq Llama-3.3, DeepSeek R1, GPT-4o) with on-device (Shadow-Core-1.7B) privacy, persistent Business Memory (/workspace), and a zero-cloud encrypted telemetry journal (/shadow-memory).",
   },
   {
     q: "How does Business Memory work?",
@@ -480,7 +480,7 @@ export const DOC_FAQ: DocFaqItem[] = [
   },
   {
     q: "Which AI models can I use?",
-    a: "Whatever your provider offers — ShadowTalk streams directly to your BYOK provider (OpenAI, Anthropic, Google, Groq, Mistral, OpenRouter, DeepSeek, and more) with per-provider context budgeting. On capable devices, on-device WebGPU (WebLLM) models work fully offline.",
+    a: "Whatever your provider offers — ShadowTalk streams directly to your BYOK provider (OpenAI, Anthropic, Google, Groq, Mistral, OpenRouter, DeepSeek, and more) with per-provider context budgeting. On every device, the on-device model (Shadow-Core-1.7B) works fully offline — CPU inference, no WebGPU needed.",
   },
   {
     q: "How do I manage my provider keys?",

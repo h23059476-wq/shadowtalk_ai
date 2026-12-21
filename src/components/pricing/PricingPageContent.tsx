@@ -13,8 +13,8 @@ const FREE_TIER_FACTS = [
   },
   {
     icon: WifiOff,
-    title: "On-device models (0.5B–1B)",
-    body: "Small WebGPU models run fully offline in your browser — chats never leave the machine. Progress checkpoints survive a lost connection via resumable downloads.",
+    title: "On-device model (Shadow-Core-1.7B)",
+    body: "One tuned model runs fully offline in your browser on CPU — chats never leave the machine, no WebGPU required. Progress checkpoints survive a lost connection via resumable downloads.",
   },
   {
     icon: Gauge,
@@ -37,8 +37,8 @@ const FOUNDER_TIER_FACTS = [
   },
   {
     icon: Sparkles,
-    title: "Artifacts, Canvas & 3B/Coder models",
-    body: "The side-docked Artifacts/Canvas viewer for code, documents and charts, plus the larger 3B and Coder-class on-device WebGPU models.",
+    title: "Artifacts & Canvas",
+    body: "The side-docked Artifacts/Canvas viewer for code, documents and charts — creation surfaces that pair with the on-device model or any BYOK provider.",
   },
   {
     icon: ShieldCheck,

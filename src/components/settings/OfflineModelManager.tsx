@@ -1,13 +1,15 @@
 /**
  * Offline Model Manager (Tier 1 — zero-cost client-side inference).
  *
- * Settings → Offline AI. Explicit, honest control over the three
- * @huggingface/transformers pipelines that run in the dedicated worker:
+ * Settings → Offline AI. Exactly one downloadable chat model — Shadow-Core-1.7B,
+ * installed through the wllama (llama.cpp WASM) engine with the client-side
+ * identity shield baked in.
  *
- *   - Embeddings   (mxbai-embed-xsmall-v1) — neural on-device RAG vectors
- *   - Speech-to-text (whisper-tiny.en)     — offline dictation
- *   - Compact chat  (Qwen2.5 0.5B/1.5B q4) — offline fallback chat,
- *     the ONLY chat path on WebGPU-less devices (WASM)
+ * Small @huggingface/transformers pipelines stay feature-managed and never
+ * appear as user downloads: embeddings (mxbai-embed-xsmall-v1) for on-device
+ * RAG and whisper-tiny.en for offline dictation. A legacy Qwen2.5 chat
+ * fallback still RUNS on devices that cached it before the single-model
+ * catalog, but nothing besides Shadow-Core is installable.
  *
  * Shows cached models + disk size, download progress bars, and Delete Cache.
  * Everything downloads directly from the Hugging Face Hub on first use and is
@@ -59,8 +61,6 @@ import {
 } from "@/hooks/useChatSpeech";
 import { getEmbeddingPreference, setEmbeddingPreference } from "@/lib/rag/embeddings";
 
-const TASK_ORDER = ["feature-extraction", "automatic-speech-recognition", "text-generation"] as const;
-void TASK_ORDER;
 
 function statusBadge(status: LocalEngineStatus): { label: string; className: string; icon: React.ReactNode } {
   switch (status.state) {

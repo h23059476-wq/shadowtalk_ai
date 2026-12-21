@@ -19,7 +19,7 @@ import {
  * ZeroSetupCard — the recovery UI the chat shows when the free-AI router
  * reports `needsSetup`. Two honest, instant paths:
  *
- *  1. On-device AI: one-time WebGPU model install, private, works offline.
+ *  1. On-device AI: one-time Shadow-Core-1.7B install (CPU, no WebGPU needed), private, works offline.
  *     Progress streams from LocalInferenceEngine's init callback.
  *  2. Free cloud key: pick a preset (Google AI Studio / Groq / OpenRouter),
  *     create the free key on the provider's site, paste, save to the

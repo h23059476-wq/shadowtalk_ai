@@ -515,7 +515,7 @@ export const LandingSectionHub = ({
                       <span className="text-xs font-mono text-slate-400">Free</span>
                       <p className="text-2xl font-bold text-white mt-1">$0</p>
                       <p className="text-xs text-slate-400 mt-2">
-                        Instant guest chat with daily shared limits, 0.5B–1B offline WebGPU models.
+                        Instant guest chat with daily shared limits, the offline on-device model (Shadow-Core-1.7B).
                       </p>
                     </div>
                     <Link
@@ -536,7 +536,7 @@ export const LandingSectionHub = ({
                         Once<span className="text-xs text-slate-400 font-normal"> — yours forever</span>
                       </p>
                       <p className="text-xs text-slate-400 mt-2">
-                        Unlimited BYOK, Deep Research, Artifacts & Canvas, 3B/Coder models, Hybrid Router, Private Mode + Kill Switch, /ide, unlimited Workspaces.
+                        Unlimited BYOK, Deep Research, Artifacts & Canvas, Hybrid Router, Private Mode + Kill Switch, /ide, unlimited Workspaces.
                       </p>
                     </div>
                     <Link

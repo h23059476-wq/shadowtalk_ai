@@ -57,7 +57,7 @@ const STATIC_FAQS: FAQItem[] = [
     id: "faq-free-tier",
     category: "pricing",
     question: "Is ShadowTalk AI free to use?",
-    answer: "You can start free without an account: guest chat runs on the shared free tier with daily limits (reset at midnight UTC), and small on-device WebGPU models (0.5B–1B) are free and unlimited, even offline.",
+    answer: "You can start free without an account: guest chat runs on the shared free tier with daily limits (reset at midnight UTC), and the on-device model (Shadow-Core-1.7B) is free and unlimited, even offline.",
   },
   {
     id: "faq-byok",
@@ -75,7 +75,7 @@ const STATIC_FAQS: FAQItem[] = [
     id: "faq-models-supported",
     category: "product",
     question: "Which AI models can I use on ShadowTalk?",
-    answer: "ShadowTalk integrates Groq Llama 3.3 70B (ultra-fast inference), DeepSeek R1 (deep logical reasoning), OpenAI GPT-4o (multimodal intelligence), and client-side WebGPU acceleration for on-device edge execution.",
+    answer: "ShadowTalk integrates Groq Llama 3.3 70B (ultra-fast inference), DeepSeek R1 (deep logical reasoning), OpenAI GPT-4o (multimodal intelligence), plus Shadow-Core-1.7B — ShadowTalk's own fine-tuned model that runs fully on-device in the browser on CPU, no WebGPU needed.",
   },
   {
     id: "faq-security-privacy",
@@ -87,7 +87,7 @@ const STATIC_FAQS: FAQItem[] = [
     id: "faq-pricing-tiers",
     category: "pricing",
     question: "What does ShadowTalk AI cost?",
-    answer: "The free tier costs nothing: instant guest chat with daily shared limits, plus free unlimited 0.5B–1B on-device WebGPU models. Founder Lifetime is a single one-time payment (no subscription) that unlocks unlimited 16+ provider BYOK at cost, Deep Research, Artifacts & Canvas, 3B/Coder models, the Hybrid Router, AES-256-GCM Private Mode, the Stealth Kill Switch, the agentic IDE and unlimited Workspaces.",
+    answer: "The free tier costs nothing: instant guest chat with daily shared limits, plus the free unlimited on-device model (Shadow-Core-1.7B). Founder Lifetime is a single one-time payment (no subscription) that unlocks unlimited 16+ provider BYOK at cost, Deep Research, Artifacts & Canvas, the Hybrid Router, AES-256-GCM Private Mode, the Stealth Kill Switch, the agentic IDE and unlimited Workspaces.",
   },
   {
     id: "faq-refund-policy",
@@ -105,7 +105,7 @@ const STATIC_FAQS: FAQItem[] = [
     id: "faq-private-ai",
     category: "security",
     question: "Can ShadowTalk run on-device without internet?",
-    answer: "Yes — that's the product's core promise: ShadowTalk is the first AI chat in a browser that works offline — and syncs when you're back. On WebGPU-capable devices (Chrome/Edge 113+), install the on-device engine once while connected (~300-700MB depending on device tier, resumable on weak links); chat inference then runs entirely in your browser with zero network egress — the model, your chats and your history all stay on the device, and anything you write with no signal queues up and syncs the moment you're back online (end-to-end encrypted when Private Mode is on).",
+    answer: "Yes — that's the product's core promise: ShadowTalk is the first AI chat in a browser that works offline — and syncs when you're back. In any modern browser (no WebGPU required), download Shadow-Core-1.7B once while connected (~1.05GB, resumable on weak links); chat inference then runs entirely in your browser with zero network egress — the model, your chats and your history all stay on the device, and anything you write with no signal queues up and syncs the moment you're back online (end-to-end encrypted when Private Mode is on).",
   },
   {
     id: "faq-export-data",

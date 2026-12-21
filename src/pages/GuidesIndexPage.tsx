@@ -88,7 +88,7 @@ const GuidesIndexPage = () => {
             These guides explain the things people actually search for about AI chat — how to use AI
             offline, how private AI chat really is, what WebGPU does, what "free" means, local vs
             cloud — with ShadowTalk AI as the worked example. Every page leads with a quotable short
-            answer, states its requirements honestly (WebGPU, Chrome/Edge 113+; the first download
+            answer, states its requirements honestly (a modern browser — no WebGPU needed; the first download
             needs a connection), and is grounded in shipped behavior with the landscape checked
             November 2026.
           </p>
@@ -160,7 +160,7 @@ const GuidesIndexPage = () => {
           <p className="text-sm sm:text-base text-foreground/85 leading-relaxed">
             ShadowTalk is the first AI chat in a browser that works offline and syncs when you're
             back — and the fine print matters: the first visit and model download need a connection
-            (WebGPU, Chrome/Edge 113+), on-device models are practical up to ~3B parameters while
+            (a modern browser — no WebGPU needed), the on-device model is a tuned 1.7B while
             frontier reasoning still belongs to cloud models, default chats are stored server-side
             when Private Mode is off (end-to-end encrypted, AES-256-GCM, when it's on), and BYOK
             users pay their provider directly at cost. Every guide states its limits in the same

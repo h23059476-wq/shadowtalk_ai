@@ -40,7 +40,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
     breadcrumb: "Offline AI chat",
     h1: "Offline AI chat that actually works",
     definition:
-      "ShadowTalk AI is a free, installable web app where the AI model runs on your own device. After a one-time download (300MB-2.6GB depending on your device tier), chat works with zero internet — and anything you send while offline queues up in durable local storage and syncs the moment you're back. You install it in one tap from the browser: no app store, no account, no card.",
+      "ShadowTalk AI is a free, installable web app where the AI model runs on your own device. After a one-time ~1.05GB download (Shadow-Core-1.7B), chat works with zero internet — and anything you send while offline queues up in durable local storage and syncs the moment you're back. You install it in one tap from the browser: no app store, no account, no card.",
     intro:
       "Most AI assistants die the moment your signal does. ShadowTalk is built the other way round: the model lives on your device, the app shell is cached, and the network is only needed for the very first visit and for optional cloud work. This guide explains what works offline, what still needs a connection, and why the offline-plus-sync combination is something the rest of the market doesn't ship.",
     sections: [
@@ -49,7 +49,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
         paragraphs: [
           "No — ChatGPT, Gemini and Claude are cloud services: every token is generated on their servers, so without a connection they simply cannot answer. That's true even for their mobile apps with history cached.",
           "The offline options that do exist each give up something. Desktop apps like LM Studio and Ollama run powerful local models but keep chats on one machine — LM Studio's device sync is still an open feature request (issue #2467) and ChatterUI's WebDAV chat-merge never shipped. Mobile apps like PocketPal or MuraAI run models on your phone but don't sync either. Browser demos like Secret Llama or web-llm-chat run locally with no accounts — but nothing backs up or moves your history.",
-          "ShadowTalk is the first AI chat in a browser that works offline and syncs when you're back: on-device WebGPU inference for the answers, durable local caching for the chats, and automatic catch-up sync the next time you have signal — with end-to-end encryption while synced when Private Mode is on.",
+          "ShadowTalk is the first AI chat in a browser that works offline and syncs when you're back: on-device CPU inference for the answers (no WebGPU needed), durable local caching for the chats, and automatic catch-up sync the next time you have signal — with end-to-end encryption while synced when Private Mode is on.",
         ],
       },
       {
@@ -78,22 +78,22 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         heading: "What you need (honest requirements)",
         paragraphs: [
-          "On-device chat needs a WebGPU-capable browser — Chrome or Edge 113+ — and enough storage for the model tier your device picks. The very first visit needs a connection to install the app shell and download the model once; everything after that runs locally. Cloud models and real-time web search always use the network, and devices without WebGPU fall back to cloud chat when online.",
+          "On-device chat needs a modern browser with WebAssembly and OPFS storage — no WebGPU required — and about 1.1GB of storage for Shadow-Core-1.7B. The very first visit needs a connection to install the app shell and download the model once; everything after that runs locally. Cloud models and real-time web search always use the network.",
         ],
         bullets: [
-          "Browser: Chrome or Edge 113+ (WebGPU enabled by default)",
-          "Storage: about 600MB-2.6GB by model tier — the manager pre-checks your quota before downloading",
-          "Account: none required — guests get a local model automatically",
-          "iOS note: the PWA installs, but WebGPU support on iPhones varies by iOS version; on-device mode targets Chrome/Edge on desktop and Android first",
+          "Browser: any modern browser with WebAssembly + OPFS (Chrome, Edge, Firefox, Safari) — no WebGPU needed",
+          "Storage: ~1.05GB for Shadow-Core-1.7B — the manager pre-checks your quota before downloading",
+          "Account: none required — guests get the on-device model automatically",
+          "iOS note: the PWA installs on iPhones; Shadow-Core runs on CPU via WebAssembly, so it doesn't depend on Apple's WebGPU rollout — older iPhones see slower tokens",
         ],
       },
     ],
     howTo: {
       name: "Start chatting offline in about a minute",
       steps: [
-        "Open shadowtalk-ai.com in Chrome or Edge 113+ while you still have a connection.",
+        "Open shadowtalk-ai.com in any modern browser while you still have a connection.",
         "Install the app: use the install icon in the address bar (PWA) — it lands on your home screen or dock.",
-        "Open the model manager, pick the model your device suggests, and let it download once — interrupted downloads resume automatically.",
+        "Open the model manager and download Shadow-Core-1.7B once (~1.05GB) — interrupted downloads resume automatically.",
         "Go offline. Keep chatting: replies are generated on your device with zero network requests.",
         "When signal returns, queued messages sync on their own — end-to-end encrypted if Private Mode is on.",
       ],
@@ -117,7 +117,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         question: "Which devices support offline AI chat?",
         answer:
-          "Anything running Chrome or Edge 113+ with WebGPU: Windows, macOS, Linux and most modern Android phones. The app pre-checks GPU features and storage quota, then picks a model tier that fits — from a 600MB nano model on modest devices up to 3B-class models on 8GB+ machines.",
+          "Any modern browser — Windows, macOS, Linux, Android and iOS. Shadow-Core-1.7B runs on CPU through WebAssembly, so there is no WebGPU requirement; the app pre-checks your storage quota (~1.05GB) before downloading anything.",
       },
       {
         question: "Is offline chat actually private?",
@@ -128,7 +128,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
     related: [
       { label: "ShadowTalk vs ChatGPT", href: "/vs/chatgpt", note: "Cloud-only vs offline-first, scored" },
       { label: "Private AI chat — encryption, no account, BYOK", href: "/private-ai-chat", note: "How the three privacy tiers work" },
-      { label: "Run an LLM in your browser", href: "/run-llm-in-browser", note: "WebGPU models, sizes and speed" },
+      { label: "Run an LLM in your browser", href: "/run-llm-in-browser", note: "one tuned model, sizes and speed" },
       { label: "BYOK AI chat — bring your own key", href: "/byok-ai-chat", note: "Your key, provider prices, no markup" },
       { label: "Security & Trust", href: "/security", note: "Encryption, keys and data handling" },
     ],
@@ -219,9 +219,9 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
     breadcrumb: "Run an LLM in your browser",
     h1: "Run an LLM in your browser — no install, no server",
     definition:
-      "With WebGPU, a modern browser can run quantized LLMs — Llama 3.2, Qwen 2.5, SmolLM2 — directly in a tab, on your own GPU. ShadowTalk AI turns that capability into a product: a device-tiered model manager, resumable per-shard downloads, a watchdogged inference worker, and automatic escalation to cloud models when a task is too heavy — free.",
+      "A modern browser can run quantized LLMs directly in a tab — on CPU through WebAssembly, no WebGPU required. ShadowTalk AI turns that capability into a product around one tuned model, Shadow-Core-1.7B: a single downloadable catalog, a resumable ~1.05GB download, a watchdogged inference worker, and automatic escalation to cloud models when a task is too heavy — free.",
     intro:
-      "Browser LLMs spent years as demos. This page explains how they actually work, which models fit which machines, and what separates a packaged product from a proof-of-concept — with the specific engineering ShadowTalk ships for each gap.",
+      "Browser LLMs spent years as demos. This page explains how they actually work, how one tuned model fits every machine, and what separates a packaged product from a proof-of-concept — with the specific engineering ShadowTalk ships for each gap.",
     sections: [
       {
         heading: "How a browser runs a language model",
@@ -238,17 +238,12 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         heading: "Models you can run, and what they need",
         paragraphs: [
-          "ShadowTalk's model registry pre-checks your GPU features and storage quota, then offers the tiers that fit. All sizes below are approximate on-device footprints:",
+          "ShadowTalk's model manager pre-checks your storage quota and offers exactly one model — Shadow-Core-1.7B, our own fine-tuned fastest offline mode. It runs on CPU through llama.cpp compiled to WebAssembly, so the same download fits every device:",
         ],
         table: {
-          headers: ["Model", "Strength", "Size (q4f16 / q4f32)"],
+          headers: ["Model", "Strength", "Download size"],
           rows: [
-            ["Qwen2.5-0.5B-Instruct", "Nano tier — modest devices", "600MB / 700MB"],
-            ["Llama-3.2-1B-Instruct", "Instant default — fast, capable", "880MB / 1.1GB"],
-            ["SmolLM2-1.7B-Instruct", "Balanced everyday chat", "1.68GB / 2.0GB"],
-            ["Qwen2.5-Coder-1.5B / 3B", "Code generation on-device", "1.5GB / 2.3GB"],
-            ["Llama-3.2-3B-Instruct", "Pro tier — needs 8GB+ devices", "2.1GB / 2.4GB"],
-            ["Qwen2.5-3B-Instruct", "Pro tier — strongest local chat", "2.3GB / 2.6GB"],
+            ["Shadow-Core-1.7B (Q4_K_M GGUF)", "The only downloadable model — fast on-device chat, no WebGPU required, identity shield built in", "~1.05GB, cached once"],
           ],
         },
       },
@@ -267,7 +262,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         heading: "Developer notes",
         paragraphs: [
-          "The stack is Vite + React + TypeScript with @mlc-ai/web-llm 0.2.x, vite-plugin-pwa for the precached shell (10MB-per-file cap, weights excluded by design), and a puppeteer-verified offline smoke test in CI that asserts zero third-party hits under a network cut. The mirrored 0.5B model twins and their model_lib WASMs live on the repo's orphan weights branch, byte-identical to upstream, with an env override for self-hosters.",
+          "The stack is Vite + React + TypeScript with @wllama/wllama (llama.cpp compiled to WebAssembly) for Shadow-Core-1.7B, vite-plugin-pwa for the precached shell (10MB-per-file cap, weights excluded by design), and a puppeteer-verified offline smoke test in CI that asserts zero third-party hits under a network cut. The Shadow-Core GGUF streams from its official Hugging Face repo with an env override for self-hosted mirrors; legacy WebLLM runtimes stay only for devices that cached those models before the single-model catalog.",
         ],
       },
     ],
@@ -275,17 +270,17 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         question: "Do I need a GPU to run an LLM in the browser?",
         answer:
-          "You need a WebGPU-capable browser and any modern GPU — integrated graphics included. ShadowTalk pre-checks GPU features: hardware without shader-f16 automatically gets q4f32 quantized model twins, and devices without usable WebGPU fall back to cloud chat when online.",
+          "No — Shadow-Core-1.7B runs on your CPU through llama.cpp compiled to WebAssembly, so no GPU is needed at all. ShadowTalk pre-checks your storage quota before downloading, and cloud chat is there when you're online and want more depth.",
       },
       {
         question: "Which browsers can run browser LLMs?",
         answer:
-          "Chrome and Edge 113+ ship WebGPU by default and are the tested path. Firefox and Safari support is emerging and varies by version. The rest of ShadowTalk (cloud chat, research, tools) works in any modern browser.",
+          "Any modern browser: the on-device model runs on CPU through WebAssembly, so Chrome, Edge, Firefox and Safari all work without WebGPU. The rest of ShadowTalk (cloud chat, research, tools) works in any modern browser too.",
       },
       {
         question: "How fast is in-browser inference?",
         answer:
-          "Interactive — on the order of tens of tokens per second on recent laptops — depending on your GPU and model tier. The 0.5B-1B tiers feel instant for chat; 3B-class models trade speed for depth. Inference runs in a Web Worker, so streaming replies don't freeze the interface.",
+          "Interactive — on the order of tens of tokens per second on recent laptops. Shadow-Core-1.7B is tuned for the chat sweet spot: small enough to feel instant, big enough for real answers. Inference runs on the CPU in a Web Worker, so streaming replies don't freeze the interface.",
       },
       {
         question: "Does on-device inference send my prompts anywhere?",
@@ -313,7 +308,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
     breadcrumb: "What is on-device AI",
     h1: "What is on-device AI? The plain-English explainer",
     definition:
-      "On-device AI means the model runs on your own hardware instead of a cloud server: your prompt, the context and the reply never leave the machine. In a browser this works through WebGPU — your GPU executes a quantized model (roughly 600MB-2.6GB) inside the tab. ShadowTalk AI is a free workspace built around it: on-device chat with zero network egress, offline queueing and automatic sync, plus cloud models when a task needs them.",
+      "On-device AI means the model runs on your own hardware instead of a cloud server: your prompt, the context and the reply never leave the machine. In a browser this works through WebAssembly — the CPU executes a quantized model (~1.05GB for Shadow-Core-1.7B) inside the tab, no WebGPU required. ShadowTalk AI is a free workspace built around it: on-device chat with zero network egress, offline queueing and automatic sync, plus cloud models when a task needs them.",
     intro:
       "\"On-device\" is the phrase behind private AI, offline AI and edge AI — and it's often used loosely for products that still phone home. This page defines it precisely, shows how a browser can run a model, and lays out what on-device AI is genuinely good for and where cloud models still win.",
     sections: [
@@ -323,10 +318,10 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
         table: {
           headers: ["Aspect", "On-device AI", "Cloud AI"],
           rows: [
-            ["Where inference runs", "Your CPU/GPU — in a browser via WebGPU", "The provider's servers"],
+            ["Where inference runs", "Your CPU — in a browser via WebAssembly (no WebGPU needed)", "The provider's servers"],
             ["What leaves your device", "Nothing (zero network egress)", "Your prompt, context and identity"],
             ["Works offline", "Yes, after a one-time model download", "No"],
-            ["Model capability", "Practical ceiling ~3B-class in a browser tab", "Frontier models, hundreds of billions of parameters"],
+            ["Model capability", "One tuned 1.7B in a browser tab — fast, not frontier", "Frontier models, hundreds of billions of parameters"],
             ["Cost of inference", "Your electricity — nothing else", "Metered or subscription"],
             ["Latency", "Speed of your hardware, not your signal", "Network round-trips"],
           ],
@@ -335,7 +330,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         heading: "How a browser can run a model",
         paragraphs: [
-          "Three pieces make it work. WebGPU exposes your GPU's compute shaders to JavaScript. An inference engine (MLC's WebLLM class) executes the transformer in a background Web Worker so the interface stays responsive. And model weights stream down as shards cached in the browser — which makes downloads resumable and repeat visits instant. ShadowTalk wraps that capability with a device-tiered model registry, quota pre-checks and watchdogged workers.",
+          "Three pieces make it work. WebGPU exposes your GPU's compute shaders to JavaScript. An inference engine (MLC's WebLLM class) executes the transformer in a background Web Worker so the interface stays responsive. And model weights stream down as shards cached in the browser — which makes downloads resumable and repeat visits instant. ShadowTalk wraps that capability with a single-model catalog (Shadow-Core-1.7B), quota pre-checks and watchdogged workers.",
         ],
       },
       {
@@ -365,7 +360,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         question: "How big are on-device AI models?",
         answer:
-          "In a browser, roughly 600MB-2.6GB depending on tier: Qwen2.5-0.5B (600MB), Llama-3.2-1B (880MB), SmolLM2-1.7B (1.68GB) up to Qwen2.5-3B (2.3GB). The model manager pre-checks your GPU features and storage quota before downloading anything.",
+          "Browser LLMs typically range from 600MB nano models to 2.6GB 3B models. ShadowTalk ships one: Shadow-Core-1.7B, a ~1.05GB Q4_K_M download cached once — and the manager pre-checks your storage quota before downloading anything.",
       },
       {
         question: "Does on-device AI work offline?",
@@ -375,7 +370,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         question: "Which devices support on-device AI?",
         answer:
-          "Anything with a WebGPU-capable browser — Chrome or Edge 113+ on Windows, macOS, Linux and most modern Android. GPUs without the shader-f16 feature automatically get q4f32 quantized model twins; devices without usable WebGPU fall back to cloud chat when online.",
+          "Anything with a modern browser — Windows, macOS, Linux, Android and iOS. Shadow-Core-1.7B runs on CPU through WebAssembly, so there's no WebGPU requirement; the app pre-checks storage quota (~1.05GB) before downloading anything.",
       },
     ],
     related: [
@@ -392,7 +387,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
     breadcrumb: "Best offline AI chat",
     h1: "The best offline AI chat in 2026 — ranked with criteria, not vibes",
     definition:
-      "The best offline AI chat depends on one question: does your history survive the device? Most local tools don't clear that bar — LM Studio's device sync is still an open feature request (#2467), ChatterUI's WebDAV merge never shipped, and browser demos like Secret Llama and web-llm-chat have no sync at all. ShadowTalk AI is the only option that combines on-device WebGPU chat, offline queueing, automatic sync when you're back, and zero install — free.",
+      "The best offline AI chat depends on one question: does your history survive the device? Most local tools don't clear that bar — LM Studio's device sync is still an open feature request (#2467), ChatterUI's WebDAV merge never shipped, and browser demos like Secret Llama and web-llm-chat have no sync at all. ShadowTalk AI is the only option that combines on-device chat (CPU, no WebGPU needed), offline queueing, automatic sync when you're back, and zero install — free.",
     intro:
       "\"Best\" lists usually hide the criteria. Here's ours, up front: what actually runs offline, whether your chats follow you across devices, whether an account is forced on you, what has to be installed, and what it costs. Then we score the real contenders — including the ones that beat us on raw model size.",
     sections: [
@@ -413,7 +408,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
         table: {
           headers: ["Tool", "Runs", "Syncs chats", "Account", "Install"],
           rows: [
-            ["ShadowTalk AI", "Browser tab (WebGPU) + cloud", "Yes — incl. offline queue", "No", "None — one tab"],
+            ["ShadowTalk AI", "Browser tab (CPU — no WebGPU needed) + cloud", "Yes — incl. offline queue", "No", "None — one tab"],
             ["LM Studio", "Desktop app (GGUF)", "No — open feature request #2467", "No", "Native app"],
             ["Ollama", "Local runtime + terminal", "No — assemble it yourself", "No", "CLI + models"],
             ["PocketPal", "Mobile app", "No", "No", "App store"],
@@ -425,7 +420,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         heading: "The ranking",
         paragraphs: [
-          "1. ShadowTalk AI — the only tool that clears every criterion at once: on-device WebGPU models, offline queueing with automatic catch-up sync, no account, nothing to install, free. Its honest limit: browser models top out around 3B-class, with automatic cloud escalation when a task needs more.",
+          "1. ShadowTalk AI — the only tool that clears every criterion at once: an on-device model (Shadow-Core-1.7B) that runs on CPU with no WebGPU requirement, offline queueing with automatic catch-up sync, no account, nothing to install, free. Its honest limit: one 1.7B tuned for speed, not frontier depth — with automatic cloud escalation when a task needs more.",
           "2. LM Studio — the best desktop local-AI experience and the widest model library, with a real local API. Loses the top spot on one measurable fact: no sync (issue #2467), and nothing runs in a browser.",
           "3. Ollama — the developer's local runtime with a huge model zoo; terminal-first and sync-less by default.",
           "4. PocketPal — capable mobile offline chat, single-device.",
@@ -448,7 +443,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         question: "What is the best offline AI chat app?",
         answer:
-          "For the combination of offline inference, cross-device sync and zero install: ShadowTalk AI — free, no account, on-device WebGPU models with offline queueing and automatic sync. If you want maximum local model size on desktop hardware instead, LM Studio or Ollama are stronger — but their chats stay on one machine (LM Studio sync is still feature request #2467).",
+          "For the combination of offline inference, cross-device sync and zero install: ShadowTalk AI — free, no account, an on-device model (Shadow-Core-1.7B) with offline queueing and automatic sync. If you want maximum local model size on desktop hardware instead, LM Studio or Ollama are stronger — but their chats stay on one machine (LM Studio sync is still feature request #2467).",
       },
       {
         question: "Why do most offline AI apps fail the sync test?",
@@ -543,7 +538,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
     breadcrumb: "Free AI chat",
     h1: "Free AI chat that's actually free — no card, no markup, one optional lifetime unlock",
     definition:
-      "ShadowTalk AI starts free with no account and no credit card: instant guest chat within daily shared limits, and the small on-device WebGPU model costs nothing to run — even offline. If you bring your own API key (BYOK) you pay your provider directly at cost — ShadowTalk adds no markup and does not resell inference. One optional one-time Founder Lifetime payment removes the shared-tier caps and unlocks the full agentic stack.",
+      "ShadowTalk AI starts free with no account and no credit card: instant guest chat within daily shared limits, and the on-device model (Shadow-Core-1.7B) costs nothing to run — even offline. If you bring your own API key (BYOK) you pay your provider directly at cost — ShadowTalk adds no markup and does not resell inference. One optional one-time Founder Lifetime payment removes the shared-tier caps and unlocks the full agentic stack.",
     intro:
       "Almost every 'free AI chat' lands you on a metered tier: caps that tighten, features reserved for subscribers, and free conversations that may be used for training. This page explains what free actually means in ShadowTalk — what costs nothing, what you'd ever pay for and why, and where the honest limits sit.",
     sections: [
@@ -584,7 +579,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
           "One workspace, three ways to chat for nothing — each with its limits stated in public:",
         ],
         bullets: [
-          "On-device model: runs on your GPU via WebGPU, free and unlimited with zero network egress after the one-time download (300MB-2.6GB depending on device tier)",
+          "On-device model: Shadow-Core-1.7B runs on your CPU via WebAssembly — free and unlimited with zero network egress after the one-time ~1.05GB download",
           "Shared free tier: instant guest cloud chat within daily limits, no key needed — honest fine print: free shared-mode requests transit ShadowTalk's server, and default chats are stored server-side unless Private Mode is on",
           "BYOK: paste a key from any of 16+ providers (OpenAI, Anthropic, Google, Groq, DeepSeek, OpenRouter and more); requests go browser-to-provider and your provider may charge for API usage — at their price, not inflated",
         ],
@@ -593,7 +588,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
         heading: "What the free tier includes",
         bullets: [
           "The workspace itself: multi-model chat, streaming, the prompt library and the offline queue",
-          "Small on-device WebGPU models (0.5B–1B) — free and unlimited, even offline",
+          "The on-device model (Shadow-Core-1.7B) — free and unlimited, even offline",
           "Cloud chat within daily shared limits, resetting at midnight UTC",
         ],
       },
@@ -601,7 +596,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
         heading: "What Founder Lifetime adds — one payment, not a subscription",
         bullets: [
           "Unlimited 16+ provider BYOK at provider cost, plus Deep Research with citations",
-          "Artifacts & Canvas, 3B/Coder-class on-device models, and the Hybrid Router",
+          "Artifacts & Canvas and the Hybrid Router",
           "AES-256-GCM Private Mode, the Stealth Kill Switch, the agentic /ide studio and unlimited Workspaces",
         ],
       },
@@ -615,8 +610,8 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
     howTo: {
       name: "Start free in under a minute",
       steps: [
-        "Open shadowtalk-ai.com/chatbot in Chrome or Edge (113+) — no sign-up screen, no card form",
-        "Pick the on-device model to chat for free with zero network egress — the model downloads once in device-sized shards (resumable if interrupted)",
+        "Open shadowtalk-ai.com/chatbot in any modern browser — no sign-up screen, no card form",
+        "Pick the on-device model (Shadow-Core-1.7B) to chat for free with zero network egress — it downloads once (~1.05GB, resumable if interrupted)",
         "Or skip the download and use a shared-tier cloud model within daily limits",
         "Optional: paste an API key in BYOK settings for your choice of 16+ providers, billed by them at cost",
       ],
@@ -625,7 +620,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         question: "Is ShadowTalk AI really free, or free like a trial?",
         answer:
-          "The free tier is genuinely free — no trial clock, no card: guest chat runs within daily shared limits, the small on-device WebGPU model is free and unlimited, and the workspace never nags you to pay. If you want the uncapped stack (unlimited BYOK, Deep Research, Artifacts & Canvas, 3B/Coder models, Private Mode, the IDE), Founder Lifetime is a single one-time payment — not a subscription.",
+          "The free tier is genuinely free — no trial clock, no card: guest chat runs within daily shared limits, the on-device model (Shadow-Core-1.7B) is free and unlimited, and the workspace never nags you to pay. If you want the uncapped stack (unlimited BYOK, Deep Research, Artifacts & Canvas, Private Mode, the IDE), Founder Lifetime is a single one-time payment — not a subscription.",
       },
       {
         question: "What's the catch with the free shared tier?",
@@ -673,8 +668,8 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
         heading: "What offline looks like on a phone",
         bullets: [
           "Install is one tap: open the site in a mobile browser and add it to your home screen as a PWA — no store, no review lag, no separate download",
-          "The app picks a model sized to your device tier — roughly 300MB to 2.6GB, downloaded once over Wi-Fi in resumable shards",
-          "Inference runs in a background worker on your phone's GPU — replies stream at hardware speed, not signal speed",
+          "One model for every phone: Shadow-Core-1.7B (~1.05GB), downloaded once over Wi-Fi in resumable shards",
+          "Inference runs in a background worker on your phone's CPU — replies stream at hardware speed, not signal speed",
           "Messages sent with no signal queue in durable local storage and sync when the network returns",
           "Reloads, force-quits and restarts lose nothing — the cache is built to survive, verified by automated offline smoke tests",
         ],
@@ -682,7 +677,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         heading: "Honest limits on mobile hardware",
         paragraphs: [
-          "Phones are not GPUs with screens, and pretending otherwise is how on-device AI gets a bad name. The practical ceiling for smooth on-device chat is the 1B-3B class — strong for drafting, summarizing, rewriting and Q&A, not frontier reasoning. WebGPU on mobile means a current Chrome or Edge on Android (113+); iOS Safari can run the PWA and its cloud tiers, with on-device support dependent on Apple's WebGPU rollout as of November 2026. Long sessions warm the phone and spend battery like any 3D game would — the GPU is doing real work. And the first visit plus model download need a connection; offline starts on the second.",
+          "Phones are not desktops, and pretending otherwise is how on-device AI gets a bad name. Shadow-Core-1.7B is tuned for mobile reality: strong for drafting, summarizing, rewriting and Q&A on mid-range phones, not frontier reasoning. It runs on CPU through WebAssembly, so Android and iOS both work without waiting on anyone's WebGPU rollout — a 1.7B model on CPU warms the phone and spends battery on long sessions, and older phones see slower tokens. The first visit plus model download need a connection; offline starts on the second.",
         ],
       },
     ],
@@ -691,7 +686,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       steps: [
         "Open shadowtalk-ai.com in Chrome (Android) or Safari (iOS)",
         "Add to Home Screen — Android: menu → 'Install app'; iOS: Share → 'Add to Home Screen'",
-        "Open the installed app and pick the on-device model; let the device-tiered model download over Wi-Fi once (shards resume if interrupted)",
+        "Open the installed app and download Shadow-Core-1.7B once over Wi-Fi (~1.05GB — the download resumes if interrupted)",
         "Chat — from here on, no signal required; offline messages queue and sync when you're back",
       ],
     },
@@ -699,12 +694,12 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         question: "Does offline AI work on iPhone?",
         answer:
-          "The ShadowTalk PWA installs on iOS and works offline for the app shell and your chats. The on-device model depends on WebGPU support in iOS Safari, which Apple is still rolling out — as of November 2026 the reliable fully-offline path on iOS is the app's cached shell with queued chats that sync, while Android Chrome 113+ gets the complete on-device GPU experience.",
+          "The ShadowTalk PWA installs on iOS and works offline for the app shell and your chats. Shadow-Core-1.7B runs on CPU through WebAssembly, so it doesn't depend on Apple's WebGPU rollout — a modern Safari that supports OPFS storage can cache and run it, with slower tokens on older iPhones. Without the model cached, offline chats queue and sync when you're back.",
       },
       {
         question: "How big are the on-device models on mobile?",
         answer:
-          "Device-tiered: roughly 300MB-2.6GB, downloaded once. The smallest tier (Llama-3.2-1B-Instruct class, around 880MB-1.1GB) runs well on mid-range phones; the practical ceiling for smooth mobile chat is the ~3B class, with automatic cloud fallback for heavier asks.",
+          "One model: Shadow-Core-1.7B (~1.05GB), downloaded once over Wi-Fi. It runs on CPU through WebAssembly — no WebGPU needed — and is tuned for fast, light chat on mid-range phones; heavier asks escalate to cloud models automatically.",
       },
       {
         question: "Will this eat my mobile data?",
@@ -731,37 +726,37 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
     breadcrumb: "WebGPU AI chat",
     h1: "WebGPU AI chat — how a browser tab runs a language model on your GPU",
     definition:
-      "WebGPU is the browser API that gives a web page direct access to your GPU's compute power, and it's what makes ShadowTalk AI possible: a quantized language model loads into GPU memory and generates tokens inside the tab — no server, no prompt leaving the device. It needs a modern Chromium browser (Chrome or Edge 113+), a one-time model download, and nothing else: no install, no drivers, no cloud GPU.",
+      "WebGPU is the browser API that gives a web page direct access to your GPU's compute power — the capability that made in-browser LLMs possible. ShadowTalk's on-device model (Shadow-Core-1.7B) now runs on CPU through llama.cpp WebAssembly, so it no longer needs WebGPU: one ~1.05GB download, no install, no drivers, no cloud GPU.",
     intro:
-      "For thirty years the browser could show you things and, eventually, run games — but it couldn't think. WebGPU changed that, and this page explains what it actually does, what hardware and browsers support it today (November 2026), why the model weights come from ShadowTalk's own infrastructure, and where the honest limits sit.",
+      "For thirty years the browser could show you things and, eventually, run games — but it couldn't think. WebGPU changed that, and this page explains what it actually does, what hardware and browsers support it today (November 2026), how ShadowTalk's on-device model runs today (CPU, no WebGPU required), and where the honest limits sit.",
     sections: [
       {
         heading: "What WebGPU actually does",
         paragraphs: [
-          "WebGL let the browser paint; WebGPU lets it compute. It exposes modern GPU compute shaders to JavaScript, and language-model inference is exactly that — a long chain of matrix multiplications that GPUs do orders of magnitude faster than CPUs. ShadowTalk runs the model inside a background Web Worker talking to the GPU through WebGPU, so the tab stays responsive while tokens stream at hardware speed.",
-          "The model itself is quantized — compressed from full precision so that billion-parameter networks fit in consumer memory. That's why the on-device fleet is the 1B-3B class rather than a frontier model: a quantized 3B is genuinely useful and fits in an integrated GPU's reach; a frontier model does not fit in your tab, and honesty about that is part of the product.",
+          "WebGL let the browser paint; WebGPU lets it compute. It exposes modern GPU compute shaders to JavaScript, and language-model inference is exactly that — a long chain of matrix multiplications that GPUs do orders of magnitude faster than CPUs. ShadowTalk's own engine runs the model on the CPU inside a background Web Worker through llama.cpp WebAssembly — no WebGPU needed — so the tab stays responsive while tokens stream.",
+          "The model itself is quantized — compressed from full precision so that billion-parameter networks fit in consumer memory. That's why the on-device model is a quantized 1.7B rather than a frontier model: quantized models in the 1-3B class are genuinely useful and fit in a browser tab's reach; a frontier model does not fit in your tab, and honesty about that is part of the product.",
         ],
       },
       {
         heading: "Browser and hardware support, honestly",
         bullets: [
-          "Desktop: Chrome and Edge 113 or newer ship WebGPU by default — that's the supported path",
-          "Android: current Chrome supports WebGPU, which is what makes fully-offline AI work on Android phones",
-          "Safari and Firefox: incomplete or behind flags as of November 2026 — the PWA and cloud tiers still work there, but the on-device GPU path targets Chromium",
-          "Hardware: integrated GPUs handle the 1B class comfortably; the practical ceiling in-browser is the ~3B class — low-end devices automatically fall back to cloud models instead of stuttering",
-          "First run needs a connection to fetch the model (300MB-2.6GB, resumable shard-by-shard); every run after that is fully offline",
+          "Desktop: Chrome and Edge 113 or newer ship WebGPU by default — the API this page explains",
+          "Android: current Chrome supports WebGPU — though ShadowTalk's on-device model runs on CPU, so offline AI works without it",
+          "Safari and Firefox: WebGPU is incomplete or behind flags as of November 2026 — but ShadowTalk's on-device model runs on CPU, so the PWA works there too",
+          "Hardware: WebGPU-class GPUs handle billion-parameter models comfortably — though ShadowTalk's tuned 1.7B runs on CPU; low-end devices automatically fall back to cloud models instead of stuttering",
+          "First run needs a connection to fetch the model (~1.05GB, resumable); every run after that is fully offline",
         ],
       },
       {
-        heading: "Why the model weights come from ShadowTalk's own infrastructure",
+        heading: "Where the model weights come from",
         paragraphs: [
-          "A surprising number of browser AI demos pull their model weights from third-party CDNs, which means your first load trusts a supply chain you can't see. ShadowTalk serves its own app shell and model weights from its own infrastructure with zero third-party requests — the offline hardening work exists so the whole stack, from fonts to shards, behaves like one self-hosted product. Downloads are sharded and resumable, so a dropped connection never restarts a 2GB file from byte zero.",
+          "A surprising number of browser AI demos pull their model weights from unvetted third-party CDNs, which means your first load trusts a supply chain you can't see. ShadowTalk serves its own app shell from its own infrastructure with zero third-party requests; the Shadow-Core-1.7B GGUF streams from its official Hugging Face repo (CORS-checked), with an env override so self-hosters can point the download at their own mirror. The download is resumable, so a dropped connection never restarts a 1GB file from byte zero.",
         ],
       },
       {
         heading: "What the GPU path changes for privacy",
         paragraphs: [
-          "When inference happens on your GPU, the prompt never crosses the network — there is no server to see it, no log to hold it. That's the on-device tier. Sync is a separate, opt-in system: default chats are stored server-side when Private Mode is off, and when you switch Private Mode on, stored chats are end-to-end encrypted (AES-256-GCM) with keys derived on your device. The GPU path is private by physics; Private Mode is private by cryptography — you can have both.",
+          "When inference happens on your device, the prompt never crosses the network — there is no server to see it, no log to hold it. That's the on-device tier: Shadow-Core-1.7B executes on your CPU through WebAssembly. Sync is a separate, opt-in system: default chats are stored server-side when Private Mode is off, and when you switch Private Mode on, stored chats are end-to-end encrypted (AES-256-GCM) with keys derived on your device. The on-device path is private by physics; Private Mode is private by cryptography — you can have both.",
         ],
       },
     ],
@@ -770,39 +765,39 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       steps: [
         "Check your version: Chrome or Edge 113 or newer (chrome://version), on desktop or Android",
         "Open shadowtalk-ai.com/chatbot — no install step exists",
-        "Pick the on-device model and let it download over Wi-Fi once; shards resume if the connection drops",
-        "Chat — if your device is below the GPU bar, ShadowTalk automatically falls back to cloud models rather than stalling",
+        "Download Shadow-Core-1.7B over Wi-Fi once (~1.05GB); the download resumes if the connection drops",
+        "Chat — the model runs on your CPU, and heavy tasks escalate to cloud models automatically rather than stalling",
       ],
     },
     faqs: [
       {
         question: "Which browsers support WebGPU for AI chat?",
         answer:
-          "Chrome and Edge 113 or newer, including current Chrome on Android — that's the supported path for on-device inference. Safari and Firefox remain incomplete or behind flags as of November 2026; the ShadowTalk PWA and its cloud tiers still work in them, but the fully-offline GPU chat targets Chromium.",
+          "Chrome and Edge 113 or newer, including current Chrome on Android, ship WebGPU today — though ShadowTalk's on-device model no longer needs it: it runs on CPU through WebAssembly, so Firefox and Safari work for offline chat too. The ShadowTalk PWA and its cloud tiers work in any modern browser.",
       },
       {
         question: "Do I need a gaming GPU for browser AI?",
         answer:
-          "No. Integrated graphics handle the 1B-class quantized models comfortably, and that class covers drafting, rewriting, summarizing and Q&A. Bigger quantized models up to roughly 3B run on better hardware; beyond that, ShadowTalk escalates to cloud models instead of pretending a tab can do frontier reasoning.",
+          "No — you don't even need a GPU. ShadowTalk's on-device model (Shadow-Core-1.7B) runs on the CPU through WebAssembly: integrated graphics, older GPUs, or no GPU at all all work. Heavier reasoning escalates to cloud models instead of pretending a tab can do frontier reasoning.",
       },
       {
         question: "Why does the model download before I can chat offline?",
         answer:
-          "Because the weights have to live on your device for inference to be local — that's the entire privacy and offline story. The download happens once, in resumable shards sized to your device tier (300MB-2.6GB); after it, inference runs with zero network egress.",
+          "Because the weights have to live on your device for inference to be local — that's the entire privacy and offline story. The download happens once (~1.05GB, resumable); after it, inference runs with zero network egress.",
       },
       {
         question: "Is running a model in my browser safe?",
         answer:
-          "The model is data, not code — loading weights cannot execute anything on your machine. ShadowTalk additionally serves the whole stack from its own infrastructure with zero third-party requests, so there's no CDN supply chain in the loop, and the app works as an installed PWA afterward.",
+          "The model is data, not code — loading weights cannot execute anything on your machine. ShadowTalk additionally serves its app shell from its own infrastructure with zero third-party requests and loads model weights from the model's official Hugging Face repository (env-overridable to a self-hosted mirror), so the supply chain is auditable, and the app works as an installed PWA afterward.",
       },
     ],
     related: [
       { label: "Run an LLM in your browser", href: "/run-llm-in-browser", note: "The practical WebGPU guide" },
       { label: "What is on-device AI", href: "/what-is-on-device-ai", note: "The plain-English definition" },
-      { label: "Local vs cloud AI", href: "/local-vs-cloud-ai", note: "When the GPU path is the right one" },
+      { label: "Local vs cloud AI", href: "/local-vs-cloud-ai", note: "when local wins and when cloud wins" },
       { label: "Offline AI chat guide", href: "/offline-ai-chat", note: "Offline + sync, end to end" },
     ],
-    ctaLabel: "Run WebGPU AI — free",
+    ctaLabel: "Run an LLM in your browser — free",
   },
 
   "local-vs-cloud-ai": {
@@ -874,7 +869,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         heading: "The hybrid: on-device first, cloud when a task outgrows the tab",
         paragraphs: [
-          "ShadowTalk's architecture is the compromise neither camp offers: device-tiered on-device models answer first, and when a request exceeds what the tab can handle, it escalates to cloud models automatically — BYOK across 16+ providers, or the shared free tier within daily limits. Your history stays in one synced workspace across devices, with the honest defaults in the open: chats are stored server-side when Private Mode is off, end-to-end encrypted (AES-256-GCM) when it's on, and BYOK requests go browser-to-provider without passing through ShadowTalk.",
+          "ShadowTalk's architecture is the compromise neither camp offers: the on-device model (Shadow-Core-1.7B) answers first, and when a request exceeds what the tab can handle, it escalates to cloud models automatically — BYOK across 16+ providers, or the shared free tier within daily limits. Your history stays in one synced workspace across devices, with the honest defaults in the open: chats are stored server-side when Private Mode is off, end-to-end encrypted (AES-256-GCM) when it's on, and BYOK requests go browser-to-provider without passing through ShadowTalk.",
           "That's the practical answer to local vs cloud: local as the always-available floor, cloud as the capability ceiling you reach for deliberately — in one tab, for free.",
         ],
       },
@@ -914,7 +909,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
     breadcrumb: "ChatGPT down",
     h1: "ChatGPT down? What still works when AI goes offline",
     definition:
-      "When ChatGPT goes down, every cloud assistant riding the same dependence fails with it — status.openai.com tracks the incidents, and they happen several times a year. On-device AI is the chat that keeps answering: ShadowTalk's WebGPU model runs on your machine with zero network, and a multi-provider BYOK workspace routes the same prompt to Anthropic, Google or Groq when one provider has a bad day.",
+      "When ChatGPT goes down, every cloud assistant riding the same dependence fails with it — status.openai.com tracks the incidents, and they happen several times a year. On-device AI is the chat that keeps answering: ShadowTalk's on-device model runs on your CPU with zero network, and a multi-provider BYOK workspace routes the same prompt to Anthropic, Google or Groq when one provider has a bad day.",
     intro:
       "Outages are the tax you pay for cloud-only AI: when the provider's servers are down, your work stops with them. This guide explains why outages happen, exactly what still works during one, and the two moves — an on-device model and multi-provider BYOK — that make any single outage irrelevant. Written as preparation, not panic.",
     sections: [
@@ -952,7 +947,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
     howTo: {
       name: "Make your AI outage-proof in five minutes",
       steps: [
-        "Open shadowtalk-ai.com in Chrome or Edge 113+ while your connection is healthy.",
+        "Open shadowtalk-ai.com in any modern browser while your connection is healthy.",
         "Install the app (PWA): the install icon in the address bar puts it on your home screen or dock.",
         "Open the model manager and download the suggested model tier once — interrupted downloads resume automatically.",
         "Optionally add your own provider API keys in Settings for multi-provider failover: OpenAI, Anthropic, Google, Groq and more.",
@@ -968,7 +963,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         question: "Can I use ChatGPT offline?",
         answer:
-          "No. ChatGPT is cloud-only — every token is generated on OpenAI's servers, so without internet it cannot answer at all. That's structural, not a bug they can patch away. On-device AI (like ShadowTalk's WebGPU mode) is the chat that keeps working offline.",
+          "No. ChatGPT is cloud-only — every token is generated on OpenAI's servers, so without internet it cannot answer at all. That's structural, not a bug they can patch away. On-device AI (like ShadowTalk's offline mode) is the chat that keeps working offline.",
       },
       {
         question: "What can I use when ChatGPT is down?",
@@ -999,7 +994,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
     breadcrumb: "AI chat for travel",
     h1: "AI chat that works while traveling — offline on flights, abroad, anywhere",
     definition:
-      "Yes — you can chat with AI in airplane mode. Download a model to your device once (from about 600MB), and ShadowTalk AI answers on your own GPU with zero network: no roaming, no SIM, no hotel wifi needed. Anything you send while offline queues in durable local storage and syncs automatically when you land. No app store, no account, no card.",
+      "Yes — you can chat with AI in airplane mode. Download Shadow-Core-1.7B to your device once (~1.05GB), and ShadowTalk AI answers on your own CPU with zero network: no roaming, no SIM, no hotel wifi needed. Anything you send while offline queues in durable local storage and syncs automatically when you land. No app store, no account, no card.",
     intro:
       "Travel is where cloud AI fails hardest: airplane wifi that barely opens a webpage, roaming charges, hotel captive portals, dead zones on trains and in the mountains. This guide covers what actually works mid-flight, what to set up before you leave, and the honest limits — because offline-AI claims deserve fine print too.",
     sections: [
@@ -1007,7 +1002,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
         heading: "The travel problem: AI dies exactly when you need it",
         paragraphs: [
           "Cloud assistants need constant connectivity, and travel strips it away: inflight wifi is slow and expensive, roaming data is costly and metered, hotel networks hide behind captive portals that block apps, and trains, mountains and rural routes have dead zones by design. The fix is local compute — a model that lives on your device and answers without asking any server.",
-          "That's what ShadowTalk's on-device mode is: WebGPU inference in a browser tab, running on your laptop or Android phone with zero network egress. The app installs as a PWA in one tap — no app store — and the whole shell works offline once installed.",
+          "That's what ShadowTalk's on-device mode is: CPU inference in a browser tab (no WebGPU needed), running on your laptop, Android phone or iPhone with zero network egress. The app installs as a PWA in one tap — no app store — and the whole shell works offline once installed.",
         ],
       },
       {
@@ -1024,8 +1019,8 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
         heading: "Prep checklist before you leave",
         paragraphs: ["Five minutes on good wifi covers the whole trip:", ""],
         bullets: [
-          "Install the PWA and download the model tier your device suggests (600MB-2.6GB; the manager pre-checks storage quota)",
-          "Use Chrome or Edge 113+ on laptop or Android — the app pre-checks WebGPU support for you",
+          "Install the PWA and download Shadow-Core-1.7B (~1.05GB; the manager pre-checks storage quota)",
+          "Use any modern browser on laptop or Android — the app pre-checks storage quota for you",
           "Add provider API keys if you want frontier models the moment you reconnect (BYOK, at cost, no markup)",
           "GPU work draws battery — plugged-in seats help; a nano tier runs comfortably on modest hardware",
         ],
@@ -1036,7 +1031,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
         bullets: [
           "No live web mid-flight — flight statuses, news and search need a connection; do research before boarding",
           "Frontier cloud models need the network — the on-device tier trades capability for independence",
-          "iOS: the PWA installs on iPhones, but WebGPU support varies by iOS version — on-device mode targets Chrome/Edge on desktop and Android first",
+          "iOS: the PWA installs on iPhones; the on-device model runs on CPU via WebAssembly, so it works wherever the browser supports OPFS storage",
           "The very first install needs a real connection — captive portals can block it, so set up before travel, not at the gate",
         ],
       },
@@ -1044,8 +1039,8 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
     howTo: {
       name: "Set up travel-ready offline AI before you fly",
       steps: [
-        "On good wifi, open shadowtalk-ai.com in Chrome or Edge 113+ and install the PWA from the address bar.",
-        "Open the model manager and download the suggested model tier once — 600MB-2.6GB depending on your device.",
+        "On good wifi, open shadowtalk-ai.com in any modern browser and install the PWA from the address bar.",
+        "Open the model manager and download Shadow-Core-1.7B once — ~1.05GB on every device.",
         "Verify airplane-readiness: turn on airplane mode and confirm chat still answers (it runs on your GPU).",
         "Optionally add your provider API keys for instant frontier-model access when you reconnect.",
         "Fly: chat offline as much as you like — queued messages sync automatically on landing, E2EE with Private Mode on.",
@@ -1134,9 +1129,9 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
     howTo: {
       name: "Set up study-ready offline AI in five minutes",
       steps: [
-        "On your home wifi, open shadowtalk-ai.com in Chrome or Edge 113+ on your laptop or Android phone.",
+        "On your home wifi, open shadowtalk-ai.com in your browser on your laptop or Android phone.",
         "Install the PWA from the address bar — one tap, no app store, no account needed.",
-        "Open the model manager and download the suggested model tier once (600MB-2.6GB; interrupted downloads resume).",
+        "Open the model manager and download Shadow-Core-1.7B once (~1.05GB; interrupted downloads resume).",
         "Test it offline: turn wifi off and ask it to quiz you on a topic you're revising.",
         "At school: open the installed app and study — queued messages sync when you reconnect; keep graded work inside your school's AI rules.",
       ],
@@ -1165,7 +1160,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         question: "Does it work on a phone or a school Chromebook?",
         answer:
-          "Android phones and laptops with Chrome or Edge 113+ are the supported path for on-device mode. Managed Chromebooks vary: the workspace itself works in any modern browser, and WebGPU availability on locked-down devices depends on the admin's configuration — the app tells you what's available on your device.",
+          "Android phones and laptops in any modern browser are the supported path for on-device mode — it runs on CPU, so there's no WebGPU dependency. Managed Chromebooks vary: the workspace itself works in any modern browser, and storage permissions on locked-down devices depend on the admin's configuration — the app tells you what's available on your device.",
       },
     ],
     related: [
@@ -1286,7 +1281,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
         heading: "The free stack, in one place",
         paragraphs: ["What ShadowTalk gives you without a subscription or card:", ""],
         bullets: [
-          "On-device models: free forever, no rate limits — 0.5B-3B class on your GPU via WebGPU",
+          "The on-device model: free forever, no rate limits — Shadow-Core-1.7B on your CPU, no WebGPU needed",
           "Shared cloud chat: free within daily limits on the shared tier",
           "BYOK: 16+ providers at cost — you pay the provider's API price for what you actually use, and nothing when you don't",
           "Deep research with citations, voice dictation and the IDE: built in, not gated behind a tier",
@@ -1303,7 +1298,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
     howTo: {
       name: "Test the free stack before you pay",
       steps: [
-        "Open shadowtalk-ai.com in Chrome or Edge 113+ — no account, no card.",
+        "Open shadowtalk-ai.com in any modern browser — no account, no card.",
         "Use the on-device model for a week of your normal tasks: drafting, Q&A, summaries. It's free with no limits.",
         "If you need frontier quality, add one BYOK key (OpenAI, Anthropic, Google, Groq and more) and compare — you pay the provider's API price only for what you use.",
         "Compare that month's real usage bill against $20 — and against what the shared free tier already covered.",
@@ -1394,12 +1389,12 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         heading: "BYOK plus offline: the combination the rest of the market doesn't ship",
         paragraphs: [
-          "Most BYOK apps are desktop installs (or web clients that still need the network for every token), and the local-AI apps that do work offline keep your chats trapped on one machine — LM Studio's device sync is still an open feature request (#2467, checked Nov 2026). ShadowTalk pairs BYOK cloud models with an on-device model that runs in your browser on WebGPU: no key, no account, no card, and no internet required after a one-time download (300MB–2.6GB depending on your device tier).",
+          "Most BYOK apps are desktop installs (or web clients that still need the network for every token), and the local-AI apps that do work offline keep your chats trapped on one machine — LM Studio's device sync is still an open feature request (#2467, checked Nov 2026). ShadowTalk pairs BYOK cloud models with an on-device model (Shadow-Core-1.7B) that runs in your browser on CPU: no key, no account, no card, no WebGPU requirement, and no internet required after a one-time ~1.05GB download.",
           "That pairing is the point: frontier quality when you're connected and willing to pay provider prices, capable draft-and-summarize work free and offline when you're not, and anything you send while offline queues up in durable local storage and syncs the moment you're back — end-to-end encrypted when Private Mode is on. Neither a subscription nor a desktop BYOK app can offer both halves.",
         ],
         bullets: [
           "Cloud BYOK models: frontier quality, billed by your provider at cost",
-          "On-device models (Qwen 2.5, Llama 3.2, SmolLM2 tiers): free forever, no key, no rate limits",
+          "The on-device model (Shadow-Core-1.7B): free forever, no key, no rate limits",
           "Offline sends queue locally and auto-sync on reconnect",
           "One synced workspace across phone and desktop — the PWA installs in one tap, no app store",
         ],
@@ -1408,7 +1403,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
     howTo: {
       name: "Set up BYOK in ShadowTalk",
       steps: [
-        "Open shadowtalk-ai.com in Chrome or Edge (113+) — no account and no card required to start.",
+        "Open shadowtalk-ai.com in any modern browser — no account and no card required to start.",
         "Get an API key from a provider: OpenAI, Anthropic, Google, Groq, DeepSeek or OpenRouter (OpenRouter offers free-tier models to start with).",
         "In ShadowTalk, open Settings → Connections (\"API keys & integrations\").",
         "Pick your provider, paste the key, and set the default model you want that provider to serve — the key is validated before it's saved.",
@@ -1440,7 +1435,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
       {
         question: "Can I use ShadowTalk without an API key?",
         answer:
-          "Yes. The on-device model runs in your browser on WebGPU (Chrome/Edge 113+) after a one-time download — free, no usage limits, no key, no card, and it keeps working offline. BYOK cloud models are optional, for when you need frontier quality.",
+          "Yes. The on-device model (Shadow-Core-1.7B) runs in your browser on CPU after a one-time ~1.05GB download — free, no usage limits, no key, no card, no WebGPU required, and it keeps working offline. BYOK cloud models are optional, for when you need frontier quality.",
       },
       {
         question: "Does BYOK work offline?",
@@ -1463,7 +1458,7 @@ export const SEO_GUIDES: Record<string, SeoGuide> = {
 export const GUIDE_HUB_LINE: Record<string, string> = {
   "offline-ai-chat": "How offline chat and automatic sync actually work — honestly",
   "private-ai-chat": "The three privacy tiers: on-device, BYOK, end-to-end encryption",
-  "run-llm-in-browser": "WebGPU step by step — model sizes, speed, switching",
+  "run-llm-in-browser": "In-browser LLMs step by step — model size, speed, switching",
   "what-is-on-device-ai": "The plain-English definition, with the privacy math",
   "best-offline-ai-chat": "Offline AI apps ranked on published criteria",
   "ai-chat-without-account": "Guest mode: zero sign-up, zero egress, honest limits",

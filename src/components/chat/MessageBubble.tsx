@@ -111,7 +111,7 @@ interface Message {
   shadowTwinName?: string;
   /** Batch 4 — provider-source label. Values: "byok" | "shared" | "local" | "omniroute". */
   source?: string;
-  /** Batch 4 — model actually used (e.g. "gpt-4o-mini", "Llama-3.2-1B-Instruct-q4f16_1-MLC"). */
+  /** Batch 4 — model actually used (e.g. "gpt-4o-mini", "shadow-core-1.7b"). */
   modelUsed?: string;
   /** Batch 4 — upstream provider name (e.g. "openai", "openrouter"). */
   provider?: string;

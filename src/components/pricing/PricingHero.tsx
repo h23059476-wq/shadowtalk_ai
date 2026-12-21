@@ -40,7 +40,8 @@ const PricingHero = () => {
           className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed mb-8"
         >
           Start free — instant guest chat with daily shared limits and
-          on-device WebGPU models that run offline. One one-time Founder
+          the on-device model (Shadow-Core-1.7B) that runs offline — no WebGPU
+          needed. One one-time Founder
           Lifetime payment unlocks unlimited 16+ provider BYOK, Deep Research,
           Artifacts & Canvas, the Hybrid Router, Private Mode and the IDE.
         </motion.p>
