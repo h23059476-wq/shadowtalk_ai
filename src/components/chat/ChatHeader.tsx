@@ -15,6 +15,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { useAIKeyContext } from "@/contexts/AIKeyContext";
 import { useToast } from "@/hooks/use-toast";
 import { useLocalChatModels, type LocalChatModelOption } from "@/hooks/useLocalChatModels";
+import { useDailyModelSwapLimit } from "@/hooks/useDailyModelSwapLimit";
 import { SHADOW_CORE_MODEL_ID } from "@/ai/shadowCoreModel";
 import { getShadowCoreError } from "@/services/shadowCoreEngine";
 import { localInferenceEngine } from "@/offline/LocalInferenceEngine";
@@ -124,13 +125,31 @@ const ChatHeaderInner = ({
     switchToCloud,
   } = useLocalChatModels(modelMenuOpen, user?.id);
 
+  // Retention loop — one model switch per UTC day (device-local daily stats
+  // in lib/retention/dailyStats; resets at midnight UTC). A failed
+  // activation never consumes the daily slot.
+  const { trySwap } = useDailyModelSwapLimit();
+  const dailySwapLimitToast = {
+    title: "Model switch used for today",
+    description:
+      "You can switch models once per day — it resets at midnight UTC. Come back tomorrow to try another one.",
+  } as const;
+
   const handleSwitchToLocal = (model: LocalChatModelOption) => {
-    void switchToLocalModel(model.id).then((ok) => {
-      if (ok) {
+    void trySwap(
+      () => switchToLocalModel(model.id),
+      selectedLocalModel?.id ?? "cloud",
+      model.id,
+    ).then((result) => {
+      if (result === "ok") {
         toast({
           title: `${model.displayName} active`,
           description: "Replies now run on-device — private, and they keep working offline.",
         });
+        return;
+      }
+      if (result === "limit-reached") {
+        toast(dailySwapLimitToast);
         return;
       }
       // Surface the engine's real failure reason (missing WebGPU, GPU-less
@@ -153,10 +172,22 @@ const ChatHeaderInner = ({
 
   const handleUseHouseModel = () => {
     if (!selectedLocalModel) return;
-    switchToCloud();
-    toast({
-      title: "ShadowTalk 2.5 Ultra active",
-      description: "Back to the house cloud model. Your downloaded models stay ready offline.",
+    void trySwap(
+      async () => {
+        switchToCloud();
+        return true;
+      },
+      selectedLocalModel.id,
+      "cloud",
+    ).then((result) => {
+      if (result === "ok") {
+        toast({
+          title: "ShadowTalk 2.5 Ultra active",
+          description: "Back to the house cloud model. Your downloaded models stay ready offline.",
+        });
+        return;
+      }
+      if (result === "limit-reached") toast(dailySwapLimitToast);
     });
   };
   
@@ -336,6 +367,14 @@ const ChatHeaderInner = ({
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+
+            {/* Retention anchor — the honest "works offline" state: visible
+                exactly when on-device inference is actually active. */}
+            {selectedLocalModel?.active && (
+              <span className="hidden lg:inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                Works offline
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5 text-slate-400">

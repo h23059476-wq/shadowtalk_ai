@@ -114,6 +114,11 @@ import { recordSuccessfulChatSession, getSuccessfulSessionCount } from "@/lib/gr
 import { markHasChatted, completeQuickPrompt, hasChattedBefore } from "@/lib/growth/firstVisit";
 import { recordFunnelEvent, recordChatbotView } from "@/lib/growth/funnelEvents";
 import { trackShadowTalkEvent } from "@/lib/analyticsEventTracker";
+import { useRetentionSnapshot } from "@/hooks/useDailyStats";
+import { bumpRetentionCounter, markRetentionChatSession } from "@/lib/retention/dailyStats";
+import { ByokPrompt } from "@/components/retention/ByokPrompt";
+import { AgenticBadge } from "@/components/retention/AgenticBadge";
+import { SocialProof } from "@/components/retention/SocialProof";
 
 import { useChatSettings } from "@/hooks/useChatSettings";
 import { useE2EE } from "@/hooks/useE2EE";
@@ -214,6 +219,11 @@ const ChatbotPage = () => {
   const { user, userPlan, signOut, checkSubscription, isAnonymous, loading: authLoading } = useAuth();
   const { toast } = useToast();
 
+  // Daily retention snapshot — drives the agentic badge, the BYOK prompt
+  // cadence and the opt-in social-proof line (device-local, resets at
+  // midnight UTC). See lib/retention/dailyStats.ts.
+  const retention = useRetentionSnapshot();
+
   // Gemini-style instant access: a visitor landing directly on /chatbot gets
   // a real (anonymous) account silently — no form, no email. Explicit
   // sign-outs are respected, offline visitors keep pure guest mode, and any
@@ -251,6 +261,29 @@ const ChatbotPage = () => {
     userRef.current = user;
     if (user) instantAuthRetriedRef.current = false;
   }, [user]);
+
+  // ── Daily retention loops ──────────────────────────────────────────────
+  // #1 Sessions: each /chatbot mount counts toward today's session cadence
+  // (throttled to one per hour in dailyStats — reloads don't inflate).
+  useEffect(() => {
+    markRetentionChatSession();
+  }, []);
+
+  // Shared recorder for completed agentic workflows (main send flow +
+  // regeneration/attachment flows): feeds the daily counter behind the
+  // AgenticBadge and the BYOK prompt's early trigger.
+  const recordAgenticWorkflow = useCallback((conversationId?: string) => {
+    try {
+      bumpRetentionCounter("agenticWorkflows");
+      void trackShadowTalkEvent("agentic_workflow_completed", {
+        mission_id: conversationId,
+        user_id: userRef.current?.id,
+        success: true,
+      });
+    } catch {
+      /* retention must never break chat */
+    }
+  }, []);
 
   // Hooks
   const {
@@ -2025,6 +2058,7 @@ Structure and Content Guidelines:
         duration_ms: totalDuration, 
         success: true 
       });
+      recordAgenticWorkflow(conversationId);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
       trackShadowTalkEvent("mission_failed", { mission_id: conversationId, user_id: user?.id, error_type: err instanceof Error ? err.message : "unknown", success: false });
@@ -2579,6 +2613,7 @@ Structure and Content Guidelines:
     try {
       const assistantReply = await runChatCompletion(chatMessages, conversationId);
       learnFromTurn(msgContent, assistantReply ?? "", conversationId);
+      recordAgenticWorkflow(conversationId);
     } catch (err) {
       if (!(err instanceof DOMException && err.name === "AbortError")) {
         const errMsg = formatChatFetchError(err);
@@ -2743,6 +2778,7 @@ Structure and Content Guidelines:
         duration_ms: totalDuration, 
         success: true 
       });
+      recordAgenticWorkflow(conversationId);
 
       learnFromTurn(msgContent, assistantReply, conversationId);
     } catch (err) {
@@ -3146,10 +3182,20 @@ Structure and Content Guidelines:
                 transition={SETTINGS_SPRING}
                 className="shadowtalk-chat-input-dock shrink-0"
               >
+                {/* Retention loop: today's completed agentic workflows. */}
+                {retention.agenticWorkflows > 0 && (
+                  <div className="w-full flex justify-end pr-1 pb-1">
+                    <AgenticBadge count={retention.agenticWorkflows} />
+                  </div>
+                )}
                 <div className="shadowtalk-chat-input-shell w-full">
                   <ChatInput {...chatInputProps} />
                 </div>
               </motion.div>
+
+              {/* Retention loop: opt-in social proof (consent-gated, honest
+                  aggregate — renders nothing without consent or data). */}
+              <SocialProof sessionCount={retention.sessionCount} />
             </>
           )}
         </ChatMainPanel>
@@ -3172,6 +3218,13 @@ Structure and Content Guidelines:
             anonymous instant-access account (same uid, zero data loss). */}
         <GuestSyncPrompt isAnonymous={isAnonymous} />
         <ModelManagerDrawer open={showModelManager} onOpenChange={setShowModelManager} />
+
+        {/* Retention loop: BYOK prestige prompt (daily cadence, free-tier copy). */}
+        <ByokPrompt
+          sessionCount={retention.sessionCount}
+          agenticWorkflows={retention.agenticWorkflows}
+          onOpenByok={() => setShowByok(true)}
+        />
 
         {/* Consent-gated recovery for pre-account-scoping E2EE vaults. */}
         <LegacyVaultRecoveryDialog

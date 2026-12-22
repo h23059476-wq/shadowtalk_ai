@@ -53,7 +53,14 @@ export type AnalyticsEventName =
   | "ide_file_rename"
   | "benchmarks_try_in_workspace"
   | "benchmarks_cta_clicked"
-  | "coming_soon_page_viewed";
+  | "coming_soon_page_viewed"
+  // Daily retention loops (device-local stats in lib/retention/dailyStats)
+  | "agentic_workflow_completed" // a chat/agentic workflow finished today
+  | "model_swapped"              // on-device model switch consumed the daily slot
+  | "model_swap_limited"         // switch blocked — daily slot already used
+  | "byok_prompt_shown"          // BYOK prestige prompt surfaced
+  | "byok_prompt_clicked"        // user opened the BYOK dialog from the prompt
+  | "social_proof_shown";        // opt-in community count displayed
 
 export interface AnalyticsEventParams {
   session_id?: string;
