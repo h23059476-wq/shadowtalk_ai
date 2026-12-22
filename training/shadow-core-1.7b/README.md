@@ -9,6 +9,11 @@ v6e-1, T4 / L4 / G4 / A100 / H100 GPUs, or plain CPU as a pipeline test.
 
 Tagline: _Think AI. Think ShadowTalk._ Website: shadowtalk-ai.com.
 
+The fine-tune keeps the base model's inherited abilities - **256K-token context, 16 languages,
+native XML tool calls, strict structured output** - and drills them to stay on-brand: multilingual /
+tools / structured / long-context / honesty families in Step 5, capability probes in the hard gate,
+a Capabilities section + full language list on the model card, and `num_ctx 32768` in the Ollama kit.
+
 ## Files
 
 | File | Purpose |
@@ -35,8 +40,8 @@ the notebook is the single source of truth.
    same shield when a client sends no (or an empty) system message; a client-sent
    system prompt still wins and renders byte-identical to the official template.
 
-Nothing publishes unless the **hard gate** passes: Step 11 of the notebook runs
-shielded probes through the final Q4_K_M GGUF with `llama-cli` - every probe must
+Nothing publishes unless the **hard gate** passes: Step 11 of the notebook runs shielded
+probes (identity + capability) through the final Q4_K_M GGUF with `llama-cli` - every probe must
 name Shadow-Core / ShadowTalk with **zero** foreign-brand leak patterns, or Steps 12+
 (produce files / push) refuse to run. Weights-only probes run informationally and are
 recorded as `weights_only_leak_risk` in `run_metadata.json`.
