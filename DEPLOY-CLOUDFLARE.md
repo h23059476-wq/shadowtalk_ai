@@ -64,6 +64,17 @@ Without this step Google sign-in from the Pages origin throws
 Email/password auth does **not** need this (REST-based), but add the domain
 anyway for popup flows.
 
+> **2026-12-23 live audit (probed via the Identity Toolkit config endpoint):**
+> `shadowtalk-ai.pages.dev` is STILL MISSING from the project's authorized
+> domains — Google/Apple sign-in fails on the Pages origin today. Current
+> live list: `localhost`, `shadowtalk-ai-7a513.firebaseapp.com`,
+> `shadowtalk-ai-7a513.web.app`, `shadowtalk-ai.com`, `www.shadowtalk-ai.com`,
+> `shadowtalk-ai.lovable.app`. **Action: add `shadowtalk-ai.pages.dev`.**
+> The auth page now self-diagnoses this (`src/lib/auth/domainGuard.ts`):
+> before opening the OAuth popup it fetches the live authorized-domains list
+> and, if the current host is missing, shows the exact console fix instead
+> of a failed-popup error. Email/password is unaffected.
+
 ## 4. Custom domain (restores `www.shadowtalk-ai.com`)
 
 1. Cloudflare Pages project → **Custom domains → Set up a custom domain**.
@@ -72,6 +83,15 @@ anyway for popup flows.
    the shown CNAME at the registrar.
 3. SSL is issued automatically. `index.html`'s canonical/OG URLs become true
    again with zero code changes.
+
+> **2026-12-23 live status:** `www.shadowtalk-ai.com` serves the Cloudflare
+> Pages app (HTTP 200). The APEX `shadowtalk-ai.com` still points at Firebase
+> Hosting and serves its **"Quota Exceeded"** page (HTTP 509 — Spark-plan
+> bandwidth exhausted, Fastly `x-fh-requested-host` headers). Users landing
+> on the apex get no app at all. **Action (pick one):** repoint the apex DNS
+> to Cloudflare Pages (section 4 above — both hosts were already added to
+> Firebase's authorized list, which the apex no longer uses), or upgrade the
+> Firebase project off the Spark plan.
 
 ## 5. If your Firebase API key is referrer-restricted
 

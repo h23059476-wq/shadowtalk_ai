@@ -30,6 +30,7 @@ import ChatbotLogo from "@/components/ChatbotLogo";
 import { isEnterpriseDeployment } from "@/hooks/useEnterpriseExperience";
 import { ENTERPRISE_TENANTS } from "@/lib/enterpriseTenants";
 import { setStoredAuthDesignChoice } from "@/lib/authDesigns";
+import { checkDomainAuthorized, unauthorizedDomainFixSteps } from "@/lib/auth/domainGuard";
 import { useOAuthReturnHandoff } from "@/lib/useOAuthReturnHandoff";
 
 // Rate limiter hook — shared by every submit path (password, OAuth, reset).
@@ -408,6 +409,20 @@ const AuthPage = () => {
     setLoading(true);
     setOauthProvider(provider);
     try {
+      // Domain preflight — OAuth popups hard-fail with auth/unauthorized-domain
+      // on hosts missing from the Firebase authorized-domains list (preview
+      // deployments like *.pages.dev), while email sign-in keeps working.
+      // Refuse the popup early with the exact console fix; fail-open when the
+      // live list cannot be fetched.
+      const guard = await checkDomainAuthorized();
+      if (guard.authorized === false) {
+        toast({
+          title: `${provider === "google" ? "Google" : "Apple"} sign-in is blocked on this domain`,
+          description: unauthorizedDomainFixSteps(guard.host),
+          variant: "destructive",
+        });
+        return;
+      }
       // Guest upgrade path: LINK the Google/Apple identity to the current
       // anonymous uid (same user_id, zero data loss) instead of creating a
       // fresh account that would orphan the guest chats.
@@ -470,6 +485,14 @@ const AuthPage = () => {
         toast({
           title: provider === "google" ? "Google sign-in is warming up" : "Apple sign-in is warming up",
           description: "This provider is being activated for ShadowTalk. Please use email sign-in for the moment.",
+          variant: "destructive",
+        });
+      } else if (code === "auth/unauthorized-domain") {
+        // Covers the guest-link popup path and any race past the preflight —
+        // same actionable fix, no raw SDK string.
+        toast({
+          title: `${provider === "google" ? "Google" : "Apple"} sign-in is blocked on this domain`,
+          description: unauthorizedDomainFixSteps(window.location.hostname),
           variant: "destructive",
         });
       } else if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
