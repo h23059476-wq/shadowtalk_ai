@@ -198,7 +198,7 @@ const LandingNavigation = ({ children }: LandingNavigationProps) => {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
               onClick={closeDrawer}
-              className="fixed inset-0 bg-black/80 backdrop-blur-md cursor-pointer"
+              className="fixed inset-0 bg-black/50 backdrop-blur-xl cursor-pointer"
               aria-hidden="true"
             />
 

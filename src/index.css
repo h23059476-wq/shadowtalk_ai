@@ -30,22 +30,29 @@
     --ring: 195 100% 55%;
     --radius: 0.875rem;
 
-    /* Sovereign OS Design Tokens */
-    --glass-bg: 240 10% 8% / 0.6;
-    --glass-border: 240 10% 20% / 0.4;
-    --glass-blur: 20px;
+    /* Sovereign OS Design Tokens — Liquid Glass retune: same dark hues,
+       clearer fills, boosted saturation, specular top rims (Apple-style). */
+    --glass-bg: 240 12% 9% / 0.44;
+    --glass-border: 0 0% 100% / 0.13;
+    --glass-blur: 26px;
+    --glass-saturate: 170%;
+    --glass-rim: 0 0% 100% / 0.16;
+    --glass-lift: 0 24px 70px -18px hsl(240 30% 2% / 0.75);
     --glass-shine: linear-gradient(135deg, hsl(0 0% 100% / 0.08) 0%, transparent 50%, hsl(0 0% 100% / 0.02) 100%);
 
-    /* ===== iOS Glassmorphism Tokens — HEAVY / DRAMATIC ===== */
-    --ios-blur-heavy: 60px;
-    --ios-blur-medium: 40px;
-    --ios-blur-light: 20px;
-    --ios-glass-bg: 240 10% 12% / 0.35;
-    --ios-glass-bg-light: 240 10% 16% / 0.30;
-    --ios-glass-border: 0 0% 100% / 0.12;
-    --ios-glass-border-hover: 0 0% 100% / 0.25;
-    --ios-glass-shadow: 0 8px 32px hsl(0 0% 0% / 0.37), 0 0 0 1px hsl(0 0% 100% / 0.06) inset;
-    --ios-glass-shadow-elevated: 0 24px 80px hsl(0 0% 0% / 0.5), 0 0 0 1px hsl(0 0% 100% / 0.10) inset;
+    /* ===== iOS Liquid Glass Tokens — clear, saturated, specular =====
+       (was "HEAVY / DRAMATIC": 60px milky frost → Apple liquid glass:
+       lower fill alpha so the backdrop reads through, moderate blur,
+       brighter hairline borders, inner top rim highlights.) */
+    --ios-blur-heavy: 48px;
+    --ios-blur-medium: 32px;
+    --ios-blur-light: 16px;
+    --ios-glass-bg: 240 12% 11% / 0.24;
+    --ios-glass-bg-light: 240 12% 14% / 0.18;
+    --ios-glass-border: 0 0% 100% / 0.16;
+    --ios-glass-border-hover: 0 0% 100% / 0.32;
+    --ios-glass-shadow: 0 8px 32px hsl(0 0% 0% / 0.37), 0 0 0 1px hsl(0 0% 100% / 0.06) inset, 0 1px 0 hsl(0 0% 100% / 0.12) inset;
+    --ios-glass-shadow-elevated: 0 24px 80px hsl(0 0% 0% / 0.5), 0 0 0 1px hsl(0 0% 100% / 0.10) inset, 0 1px 0 hsl(0 0% 100% / 0.16) inset;
     --ios-radius-sm: 12px;
     --ios-radius: 20px;
     --ios-radius-lg: 28px;
@@ -159,21 +166,24 @@
   /* ===== Glassmorphism System ===== */
   .glass {
     background: hsl(var(--glass-bg));
-    backdrop-filter: blur(var(--glass-blur));
-    -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
     border: 1px solid hsl(var(--glass-border));
+    box-shadow: inset 0 1px 0 hsl(var(--glass-rim)), inset 0 -1px 0 hsl(0 0% 100% / 0.04), var(--glass-lift);
   }
   .glass-subtle {
-    background: hsl(240 10% 6% / 0.5);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid hsl(var(--glass-border));
+    background: hsl(240 10% 7% / 0.38);
+    backdrop-filter: blur(14px) saturate(155%);
+    -webkit-backdrop-filter: blur(14px) saturate(155%);
+    border: 1px solid hsl(0 0% 100% / 0.10);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.10), inset 0 -1px 0 hsl(0 0% 100% / 0.03);
   }
   .glass-strong {
-    background: hsl(240 10% 6% / 0.8);
-    backdrop-filter: blur(32px);
-    -webkit-backdrop-filter: blur(32px);
-    border: 1px solid hsl(240 10% 25% / 0.5);
+    background: hsl(240 10% 7% / 0.62);
+    backdrop-filter: blur(30px) saturate(175%);
+    -webkit-backdrop-filter: blur(30px) saturate(175%);
+    border: 1px solid hsl(0 0% 100% / 0.14);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.14), inset 0 -1px 0 hsl(0 0% 100% / 0.04), var(--glass-lift);
   }
   .glass-shine {
     position: relative;
@@ -202,7 +212,8 @@
 
   /* Frosted glass nav bar — sticky top, Safari-style */
   .ios-glass-nav {
-    background: hsl(240 10% 8% / 0.45);
+    background: hsl(240 12% 8% / 0.32);
+    box-shadow: inset 0 -1px 0 hsl(0 0% 100% / 0.06);
     backdrop-filter: blur(var(--ios-blur-heavy)) saturate(200%);
     -webkit-backdrop-filter: blur(var(--ios-blur-heavy)) saturate(200%);
     border-bottom: 1px solid hsl(0 0% 100% / 0.08);
@@ -211,7 +222,7 @@
 
   /* Frosted glass sidebar */
   .ios-glass-sidebar {
-    background: hsl(240 10% 6% / 0.40);
+    background: hsl(240 12% 6% / 0.30);
     backdrop-filter: blur(var(--ios-blur-heavy)) saturate(200%);
     -webkit-backdrop-filter: blur(var(--ios-blur-heavy)) saturate(200%);
     border-right: 1px solid hsl(0 0% 100% / 0.08);
@@ -256,7 +267,7 @@
 
   /* Glass input/composer bar */
   .ios-glass-input {
-    background: hsl(240 10% 8% / 0.35);
+    background: hsl(240 12% 8% / 0.26);
     backdrop-filter: blur(var(--ios-blur-medium)) saturate(200%);
     -webkit-backdrop-filter: blur(var(--ios-blur-medium)) saturate(200%);
     border: 1px solid hsl(0 0% 100% / 0.10);
@@ -278,9 +289,9 @@
 
   /* Glass modal content */
   .ios-glass-modal {
-    background: hsl(240 10% 8% / 0.65);
-    backdrop-filter: blur(var(--ios-blur-heavy)) saturate(220%);
-    -webkit-backdrop-filter: blur(var(--ios-blur-heavy)) saturate(220%);
+    background: hsl(240 12% 8% / 0.55);
+    backdrop-filter: blur(var(--ios-blur-heavy)) saturate(185%);
+    -webkit-backdrop-filter: blur(var(--ios-blur-heavy)) saturate(185%);
     border: 1px solid hsl(0 0% 100% / 0.12);
     border-radius: var(--ios-radius-lg);
     box-shadow: var(--ios-glass-shadow-elevated);
@@ -1117,7 +1128,9 @@
   .shadowtalk-chat-input-dock {
     @apply w-full max-w-3xl mx-auto px-4 pt-2;
     padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-    background: linear-gradient(to top, hsl(var(--background) / 0.95), transparent);
+    /* Liquid glass dock fade: softer ramp so the composer glass reads
+       through instead of sitting on an opaque wedge. */
+    background: linear-gradient(to top, hsl(var(--background) / 0.88), hsl(var(--background) / 0.4) 45%, transparent 90%);
     transition: transform 0.2s ease-out;
     /* Lift above the on-screen keyboard on iOS (MobileViewportFix sets --kbd). */
     transform: translateY(calc(var(--kbd, 0px) * -1));
@@ -3147,6 +3160,100 @@ html.lean-motion .lg-card:hover .lg-sheen {
   .lg-card:hover .lg-glyph {
     transform: none !important;
   }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   Liquid Glass — site-wide surface material (Apple-style, iOS 26 / Tahoe)
+
+   Unlayered ON PURPOSE: these rules sit after every @layer block, so they
+   win the cascade over Tailwind utility classes of equal specificity.
+   Principle: the ShadowTalk dark palette keeps its exact hues — only the
+   FILL becomes a translucent liquid-glass material (backdrop blur + a
+   saturation lift so the content behind reads through, hairline white
+   borders, specular top rim). Surfaces that already opt into an explicit
+   alpha (bg-card/95, bg-background/70 …) are authored deliberately and
+   are NOT overridden here — only the plain opaque utilities get the
+   liquid treatment.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Cards — every <Card> and .bg-card surface across the whole site */
+.bg-card {
+  background-color: hsl(var(--card) / 0.72);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 hsl(0 0% 100% / 0.10),
+    inset 0 -1px 0 hsl(0 0% 100% / 0.03),
+    0 10px 34px -14px hsl(240 30% 2% / 0.6);
+}
+
+/* Dropdowns, popovers, select menus, tooltips (all .bg-popover surfaces) */
+.bg-popover {
+  background-color: hsl(var(--popover) / 0.85);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 hsl(0 0% 100% / 0.12),
+    inset 0 -1px 0 hsl(0 0% 100% / 0.03),
+    0 12px 40px -8px hsl(240 30% 2% / 0.7);
+}
+
+/* Dialogs, alert dialogs, sheets, drawers — Radix renders these roles */
+[role="dialog"],
+[role="alertdialog"] {
+  background-color: hsl(240 12% 8% / 0.66);
+  backdrop-filter: blur(30px) saturate(175%);
+  -webkit-backdrop-filter: blur(30px) saturate(175%);
+  box-shadow:
+    inset 0 1px 0 hsl(0 0% 100% / 0.14),
+    inset 0 -1px 0 hsl(0 0% 100% / 0.04),
+    0 24px 80px -12px hsl(240 30% 2% / 0.8);
+}
+
+/* Toasts (sonner) — its own class utilities carry (0,2,0) specificity,
+   so the fill needs !important to take the liquid material */
+[data-sonner-toast] {
+  background-color: hsl(240 12% 9% / 0.72) !important;
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 hsl(0 0% 100% / 0.14),
+    0 16px 44px -10px hsl(240 30% 2% / 0.75) !important;
+}
+
+/* ── Fallbacks ──────────────────────────────────────────────────────────── */
+
+/* Browsers without backdrop-filter: opaque fills, same palette */
+@supports not (backdrop-filter: blur(1px)) {
+  .bg-card,
+  .bg-popover,
+  [role="dialog"],
+  [role="alertdialog"],
+  [data-sonner-toast] {
+    background-color: hsl(240 10% 8% / 0.97);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/* Low-power tier (perf-low): solid surfaces, zero blur cost */
+html.perf-low .bg-card,
+html.perf-low .bg-popover,
+html.perf-low [role="dialog"],
+html.perf-low [role="alertdialog"],
+html.perf-low [data-sonner-toast] {
+  background-color: hsl(240 10% 8% / 0.97) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Mid tier (perf-mid): keep the material, soften the optics */
+html.perf-mid .bg-card,
+html.perf-mid .bg-popover,
+html.perf-mid [role="dialog"],
+html.perf-mid [role="alertdialog"] {
+  backdrop-filter: blur(10px) saturate(130%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(130%) !important;
 }
 
 

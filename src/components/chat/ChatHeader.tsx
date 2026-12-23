@@ -262,7 +262,7 @@ const ChatHeaderInner = ({
         </div>
 
         {/* Desktop top bar — model switcher left, minimal actions right */}
-        <div className="hidden md:flex h-14 px-5 items-center justify-between shrink-0 bg-background/90 backdrop-blur-md relative z-20">
+        <div className="hidden md:flex h-14 px-5 items-center justify-between shrink-0 bg-background/70 backdrop-blur-2xl relative z-20">
           <div className="flex items-center gap-1.5">
             <button
               type="button"

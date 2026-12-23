@@ -232,7 +232,7 @@ const HeroSection = () => {
               (badge) => (
                 <div
                   key={badge}
-                  className="glass-subtle rounded-lg px-3 py-1.5 sm:px-4 sm:py-2 text-[10px] sm:text-xs font-medium text-muted-foreground"
+                  className="glass-subtle rounded-full px-3 py-1.5 sm:px-4 sm:py-2 text-[10px] sm:text-xs font-medium text-muted-foreground"
                 >
                   {badge}
                 </div>
