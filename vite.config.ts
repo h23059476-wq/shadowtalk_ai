@@ -185,10 +185,13 @@ export default defineConfig(({ mode }) => {
         workbox: {
           // Pre-caches the app shell ONLY: hashed js/css/html, icons, and the
           // two small latin text fonts (inter, jetbrains ~0.4MB combined).
-          // NEVER raises above ~10MB per file and never hardcodes model
-          // weights: the multi-GB shards flow through web-llm's per-shard
-          // Cache API at runtime (see src/services/modelManager.ts), so PWA
-          // install stays fast even on slow networks.
+          // Largest precached file is the wllama (llama.cpp WASM) engine
+          // binary, ~10.1MB — it MUST be precached because offline chat
+          // restarts need it before any network request fires. Model weights
+          // are never precached: the multi-GB GGUF flows through wllama's
+          // OPFS install (see src/services/shadowCoreEngine.ts) and web-llm's
+          // per-shard Cache API at runtime (see src/services/modelManager.ts),
+          // so PWA install stays fast even on slow networks.
           //
           // 2026-11-26 quota incident: the previous glob precached EVERYTHING
           // under dist — including the 3.9MB Material Symbols icon font, the
@@ -219,7 +222,14 @@ export default defineConfig(({ mode }) => {
             // every first visit would re-kill the Hosting bandwidth quota.
             '**/onnx/**',
           ],
-          maximumFileSizeToCacheInBytes: 10000000, // Increase limit for wasm/model artifacts
+          // 12 MB — covers the wllama engine wasm (10,126,184 bytes in
+          // @wllama/wllama 4.1.0). The previous value (10,000,000) was 126KB
+          // too small and workbox build fails fatally when a glob-matched
+          // asset exceeds the limit. The ort runtime (/onnx/**, 11-22MB per
+          // file) stays excluded via globIgnores, so this limit only guards
+          // accidental app-shell bloat. If a wllama upgrade outgrows it, the
+          // build fails loudly here — raise deliberately, never "just in case".
+          maximumFileSizeToCacheInBytes: 12000000,
           runtimeCaching: [
             {
               // Self-hosted heavy fonts (Material Symbols icon font, any
