@@ -22,8 +22,11 @@
 import { Wllama } from "@wllama/wllama";
 import {
   SHADOW_CORE_CLIENT_SYSTEM_PROMPT,
+  SHADOW_CORE_GGUF_BASENAME,
+  SHADOW_CORE_HF_REPO,
   SHADOW_CORE_MODEL_ID,
   buildShadowCoreMessages,
+  isShadowCoreGgufCacheKey,
   resolveShadowCoreGgufUrl,
   type ShadowCoreChatMessage,
 } from "@/ai/shadowCoreModel";
@@ -79,6 +82,30 @@ export function getShadowCoreError(): string | null {
   return status.error;
 }
 
+/** Loose 404 detection — wllama wraps HTTP status into its error text. */
+function isNotFoundError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error);
+  return /\b404\b|not[\s_-]?found/i.test(msg);
+}
+
+/**
+ * Ask the Hub repo API for the real path of the Q4_K_M GGUF (self-heal for
+ * renames/moves inside the repo). Returns null when the API is unreachable
+ * or the repo no longer lists the file — callers then rethrow the original
+ * download error unchanged.
+ */
+async function resolveGgufUrlViaHubApi(): Promise<string | null> {
+  try {
+    const res = await fetch(`https://huggingface.co/api/models/${SHADOW_CORE_HF_REPO}`);
+    if (!res.ok) return null;
+    const meta = (await res.json()) as { siblings?: Array<{ rfilename: string }> };
+    const hit = (meta.siblings ?? []).find((f) => f.rfilename.endsWith(SHADOW_CORE_GGUF_BASENAME));
+    return hit ? `https://huggingface.co/${SHADOW_CORE_HF_REPO}/resolve/main/${hit.rfilename}` : null;
+  } catch {
+    return null;
+  }
+}
+
 function wasmAssetUrl(): string {
   // Vite resolves the ?url import to a hashed static asset.
   return new URL("@wllama/wllama/esm/wasm/wllama.wasm", import.meta.url).href;
@@ -111,12 +138,17 @@ async function getWllama(): Promise<Wllama> {
   return loadPromise;
 }
 
-/** True when the GGUF already sits in the browser's OPFS cache. */
+/**
+ * True when the GGUF already sits in the browser's OPFS cache. Scans the
+ * cache index by filename instead of probing one exact URL — the cached
+ * key embeds whichever URL variant downloaded it (Hub, mirror, env
+ * override, healed path), and all variants share the same basename.
+ */
 export async function isShadowCoreCached(): Promise<boolean> {
   try {
     const instance = await getWllama();
-    const blob = await instance.cacheManager.open(resolveShadowCoreGgufUrl());
-    return !!blob && blob.size > 5e8;
+    const entries = await instance.cacheManager.list();
+    return entries.some((e) => isShadowCoreGgufCacheKey(e.name) && e.size > 5e8);
   } catch {
     return false;
   }
@@ -127,7 +159,10 @@ export async function deleteShadowCoreCache(): Promise<void> {
   try {
     await unloadShadowCore();
     const instance = await getWllama();
-    await instance.cacheManager.delete(resolveShadowCoreGgufUrl());
+    // Sweep every URL variant — a healed/mirror download caches under a
+    // different sha1(url) key than the primary URL, and a plain URL delete
+    // would orphan the ~1 GB blob in OPFS.
+    await instance.cacheManager.deleteMany((e) => isShadowCoreGgufCacheKey(e.name));
   } catch {
     // cache already gone / storage unavailable — nothing to clean
   }
@@ -155,14 +190,26 @@ export async function loadShadowCore(
     } catch {
       // persistence denied — weights still cache, just evictable
     }
-    await instance.loadModelFromUrl(resolveShadowCoreGgufUrl(), {
+    const primaryUrl = resolveShadowCoreGgufUrl();
+    const loadOptions = {
       n_ctx: 4096,
       progressCallback: ({ loaded, total }) => {
         const progress = total > 0 ? Math.max(0, Math.min(1, loaded / total)) : 0;
         patch({ progress });
         onProgress?.(progress, "Downloading Shadow-Core-1.7B…");
       },
-    });
+    };
+    try {
+      await instance.loadModelFromUrl(primaryUrl, loadOptions);
+    } catch (error) {
+      // Self-heal: if the primary URL 404s (file renamed/moved in the repo,
+      // which is exactly what the first release shipped), resolve the real
+      // path from the Hub repo API once and retry before giving up.
+      const healed = isNotFoundError(error) ? await resolveGgufUrlViaHubApi() : null;
+      if (!healed || healed === primaryUrl) throw error;
+      console.warn("[shadow-core] primary GGUF URL failed — healed from Hub API:", healed);
+      await instance.loadModelFromUrl(healed, loadOptions);
+    }
     patch({ state: "ready", progress: 1, error: null });
     return true;
   } catch (error) {

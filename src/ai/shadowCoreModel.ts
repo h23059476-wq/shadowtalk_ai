@@ -16,9 +16,27 @@
 export const SHADOW_CORE_MODEL_ID = "shadow-core-1.7b";
 export const SHADOW_CORE_DISPLAY_NAME = "Shadow-Core-1.7B";
 export const SHADOW_CORE_HF_REPO = "shadowtalkai/Shadow-Core-1.7B";
-export const SHADOW_CORE_GGUF_FILE = "Shadow-Core-1.7B.Q4_K_M.gguf";
-/** Q4_K_M of the 1.7B — 1,099,627,808 bytes published at the repo root. */
+/** Bare filename of the published Q4_K_M GGUF — dash-separated, as on the Hub. */
+export const SHADOW_CORE_GGUF_BASENAME = "Shadow-Core-1.7B-Q4_K_M.gguf";
+/**
+ * Repo-relative path of the GGUF on the Hub. Published under the `gguf/`
+ * subfolder with dash-separated quant tags (`gguf/Shadow-Core-1.7B-Q4_K_M.gguf`)
+ * — the older root-level dotted name `Shadow-Core-1.7B.Q4_K_M.gguf` never
+ * existed on the Hub and made every download fail with HTTP 404.
+ */
+export const SHADOW_CORE_GGUF_FILE = `gguf/${SHADOW_CORE_GGUF_BASENAME}`;
+/** Q4_K_M of the 1.7B — 1,099,633,440 bytes (1048.97 MB) at gguf/<basename>. */
 export const SHADOW_CORE_SIZE_MB = 1049;
+
+/**
+ * wllama cache keys have the shape `${sha1(fullURL)}_${fileName}`, so the
+ * original filename is always embedded verbatim. Matching on the basename
+ * finds the GGUF no matter which URL variant cached it (Hub, mirror
+ * template, env override, or a Hub-API healed path).
+ */
+export function isShadowCoreGgufCacheKey(key: string): boolean {
+  return key.endsWith(SHADOW_CORE_GGUF_BASENAME);
+}
 
 function viteEnv(): Record<string, string | undefined> {
   return ((import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {}) as Record<
@@ -36,7 +54,7 @@ function viteEnv(): Record<string, string | undefined> {
  *     the WebLLM/transformers.js weights already use).
  */
 export function resolveShadowCoreGgufUrl(): string {
-  const env = viteEnv();
+  const env = testEnvOverride ?? viteEnv();
   const override = env.VITE_SHADOW_CORE_GGUF_URL?.trim();
   if (override) return override;
   const template = env.VITE_MODEL_MIRROR_URL_TEMPLATE?.trim();
@@ -45,6 +63,16 @@ export function resolveShadowCoreGgufUrl(): string {
     return base.endsWith("/") ? `${base}${SHADOW_CORE_GGUF_FILE}` : `${base}/${SHADOW_CORE_GGUF_FILE}`;
   }
   return `https://huggingface.co/${SHADOW_CORE_HF_REPO}/resolve/main/${SHADOW_CORE_GGUF_FILE}`;
+}
+
+/**
+ * Test backdoor — vitest gives each module its own `import.meta.env`, so a
+ * test cannot inject env vars by mutating its own copy. Same pattern as
+ * `__setMirrorTemplateForTests`. Pass `null` to restore the real env.
+ */
+let testEnvOverride: Record<string, string | undefined> | null = null;
+export function __setShadowCoreEnvForTests(env: Record<string, string | undefined> | null): void {
+  testEnvOverride = env;
 }
 
 /**
