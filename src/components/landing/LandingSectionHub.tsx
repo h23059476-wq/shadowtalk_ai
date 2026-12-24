@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
+import { trackFounderBeginCheckout } from "@/lib/ga4Commerce";
 import {
   Zap,
   Users,
@@ -541,6 +542,7 @@ export const LandingSectionHub = ({
                     </div>
                     <Link
                       to="/pricing"
+                      onClick={() => trackFounderBeginCheckout("landing_hub_founder")}
                       className="mt-4 w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold text-center block transition-colors"
                     >
                       See Founder Lifetime

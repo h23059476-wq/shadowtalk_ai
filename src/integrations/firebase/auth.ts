@@ -9,6 +9,7 @@ import {
   applyActionCode,
   confirmPasswordReset,
   createUserWithEmailAndPassword,
+  getAdditionalUserInfo,
   getRedirectResult,
   linkWithCredential,
   linkWithPopup,
@@ -40,6 +41,33 @@ import {
   setOAuthReturnDestination,
   setPendingOAuthFlag,
 } from '../../lib/oauthReturn';
+
+/**
+ * GA4 sign_up — fires EXACTLY when a NEW non-anonymous user account exists:
+ *   - email/password creation (signUp)
+ *   - an OAuth sign-in where Firebase reports isNewUser (popup or redirect)
+ *   - an anonymous → permanent upgrade (linkIdentity / linkWithEmailAndPassword)
+ * It NEVER fires for anonymous guest sessions (instant access), session
+ * restores, or repeat logins. Params carry the method enum only — no email,
+ * no uid, no profile fields (PII contract: src/lib/ga4Privacy.ts).
+ */
+const trackSignUp = (method: string) => trackEvent('sign_up', { method });
+
+/** 'google.com' → 'google', 'apple.com' → 'apple', 'password' → 'password'. */
+const oauthMethodFromProviderId = (providerId?: string | null): string => {
+  if (!providerId) return 'unknown';
+  const base = providerId.split('.')[0].toLowerCase();
+  return base || 'unknown';
+};
+
+/** isNewUser probe — analytics must never break auth, so it degrades to "no". */
+const isNewUserCredential = (cred: UserCredential): boolean => {
+  try {
+    return getAdditionalUserInfo(cred)?.isNewUser === true;
+  } catch {
+    return false;
+  }
+};
 
 export interface AdapterUser {
   id: string;
@@ -266,6 +294,10 @@ export function createAuthAdapter() {
     }) {
       try {
         const cred = await createUserWithEmailAndPassword(fbAuth(), email, password);
+        // GA4: a NEW non-anonymous account was just created (standard sign_up
+        // funnel event — repeat logins go through signInWithPassword, which
+        // never fires this).
+        trackSignUp('password');
         const displayName = options?.data?.display_name || options?.data?.full_name;
         if (displayName) {
           try {
@@ -368,6 +400,9 @@ export function createAuthAdapter() {
         // the caller can navigate to the workspace without a page reload.
         // No redirect return will happen; drop the handoff state.
         clearPendingOAuthFlag();
+        // GA4: first-time OAuth users are new sign-ups; returning users
+        // (isNewUser === false) are repeat logins and stay silent.
+        if (isNewUserCredential(cred)) trackSignUp(oauthMethodFromProviderId(provider));
         try {
           window.sessionStorage.removeItem(OAUTH_RETURN_KEY);
         } catch {
@@ -526,6 +561,11 @@ export function createAuthAdapter() {
             // later page load can't mistake the stale flag for a fresh
             // sign-in attempt (the previous code only cleared it on failure).
             clearPendingOAuthFlag();
+            // GA4: the redirect flavour of the OAuth sign-up check — same
+            // isNewUser semantics as the popup path above.
+            if (isNewUserCredential(result)) {
+              trackSignUp(oauthMethodFromProviderId(result.user.providerData?.[0]?.providerId));
+            }
             const session = await toAdapterSession(result.user);
             callback('SIGNED_IN', session);
           })
@@ -589,6 +629,9 @@ export function createAuthAdapter() {
           const cred = await linkWithPopup(user, p);
           // GA4 (privacy-safe: provider enum only) — anonymous → permanent upgrade.
           trackEvent('account_linked', { method: provider === 'google' ? 'google' : provider.split('.')[0].toLowerCase() });
+          // GA4: the upgrade IS the moment a new non-anonymous account is
+          // created — the guest account had no real identity before this.
+          trackSignUp(oauthMethodFromProviderId(provider));
           return {
             data: { provider, user: toAdapterUser(cred.user), session: await toAdapterSession(cred.user), upgraded: true },
             error: null,
@@ -645,8 +688,10 @@ export function createAuthAdapter() {
         if (!user) return { data: { user: null, session: null }, error: new Error('Not signed in') };
         const credential = EmailAuthProvider.credential(email, password);
         const cred = await linkWithCredential(user, credential);
-        // GA4 (privacy-safe: no params) — anonymous → email upgrade.
+        // GA4 (privacy-safe: no identifying params) — anonymous → email upgrade.
         trackEvent('account_linked', { method: 'email' });
+        // GA4: anonymous guest just gained a permanent (non-anonymous) account.
+        trackSignUp('password');
         return {
           data: { user: toAdapterUser(cred.user), session: await toAdapterSession(cred.user), upgraded: true },
           error: null,

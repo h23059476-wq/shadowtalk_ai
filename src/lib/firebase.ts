@@ -19,11 +19,18 @@ export const db = fbDb();
 // Gate it behind isSupported() and never let analytics kill the app.
 import { isSupported } from "firebase/analytics";
 
+// GA4 privacy guard — dev/preview/E2E blocker + PII sanitizer (see file docs).
+import { isGa4CollectionBlocked, sanitizeGa4Params } from "./ga4Privacy";
+
 let analyticsInstance: any = null;
 if (typeof window !== "undefined") {
   isSupported()
     .then((ok) => {
-      if (ok) analyticsInstance = getAnalytics(app);
+      // Guard BEFORE getAnalytics(): on localhost/preview/staging hosts and
+      // in automated (navigator.webdriver) browsers the instance is never
+      // created, which also suppresses the SDK's automatic page_view /
+      // first_visit / session_start — a guarded environment sends NOTHING.
+      if (ok && !isGa4CollectionBlocked()) analyticsInstance = getAnalytics(app);
     })
     .catch(() => {
       // Analytics unavailable (unsupported browser / blocked storage) — fine.
@@ -32,8 +39,16 @@ if (typeof window !== "undefined") {
 
 export const trackEvent = (eventName: string, eventParams?: Record<string, any>) => {
   try {
-    if (analyticsInstance) {
-      firebaseLogEvent(analyticsInstance, eventName, eventParams);
+    // Re-check the guard at emission time (the init check alone misses events
+    // that race ahead of isSupported()) and strip PII centrally. Sanitizing
+    // here also covers the first-party pipeline's GA4 mirror in
+    // src/lib/analytics/track.tsx, which routes through this transport.
+    if (analyticsInstance && !isGa4CollectionBlocked()) {
+      firebaseLogEvent(
+        analyticsInstance,
+        eventName,
+        sanitizeGa4Params(eventParams as Record<string, unknown> | undefined),
+      );
     }
   } catch (error) {
     console.warn("Analytics error:", error);

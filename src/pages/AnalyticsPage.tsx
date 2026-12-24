@@ -9,6 +9,7 @@
  */
 
 import { motion } from "framer-motion";
+import { trackFounderBeginCheckout } from "@/lib/ga4Commerce";
 import {
   BarChart3,
   MessageSquare,
@@ -200,7 +201,12 @@ export default function AnalyticsPage() {
                 variant="outline"
                 className="w-full mt-5 border-border/50 bg-transparent hover:bg-white/5"
               >
-                <Link to="/pricing">Upgrade for unlimited usage</Link>
+                <Link
+                  to="/pricing"
+                  onClick={() => trackFounderBeginCheckout("analytics_upgrade")}
+                >
+                  Upgrade for unlimited usage
+                </Link>
               </Button>
             </motion.div>
           </div>

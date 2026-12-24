@@ -7,6 +7,10 @@ const sdk = vi.hoisted(() => ({
   signInWithPopup: vi.fn(),
   signInWithRedirect: vi.fn(),
   getRedirectResult: vi.fn(),
+  /** Mocked so sign-up funnel tests can control isNewUser per credential. */
+  getAdditionalUserInfo: vi.fn(),
+  linkWithCredential: vi.fn(),
+  ga4TrackEvent: vi.fn(),
   /** Mutable so tests can point the adapter at a fake functions host. */
   functionsBaseUrl: "" as string,
 }));
@@ -19,8 +23,9 @@ vi.mock("./app", () => ({
   },
 }));
 // The adapter now emits GA4 funnel events and carries guest data across the
-// credential-already-in-use switch — both are no-ops in this suite.
-vi.mock("@/lib/ga4", () => ({ trackEvent: vi.fn() }));
+// credential-already-in-use switch — the GA4 mock is hoisted so sign-up
+// funnel tests can assert on it.
+vi.mock("@/lib/ga4", () => ({ trackEvent: sdk.ga4TrackEvent }));
 vi.mock("@/lib/accountHandoff", () => ({
   carryGuestDataToAccount: vi.fn(async () => ({ keysCarried: 0, ragDocsReassigned: 0 })),
 }));
@@ -31,6 +36,9 @@ vi.mock("firebase/auth", () => ({
   OAuthProvider: class {
     addScope = vi.fn();
   },
+  EmailAuthProvider: { credential: vi.fn() },
+  linkWithCredential: sdk.linkWithCredential,
+  getAdditionalUserInfo: sdk.getAdditionalUserInfo,
   applyActionCode: vi.fn(), confirmPasswordReset: vi.fn(),
   createUserWithEmailAndPassword: vi.fn(), getRedirectResult: sdk.getRedirectResult,
   onAuthStateChanged: vi.fn(), reload: vi.fn(), sendEmailVerification: vi.fn(),
@@ -43,7 +51,8 @@ vi.mock("firebase/auth", () => ({
 }));
 
 import { createAuthAdapter } from "./auth";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, createUserWithEmailAndPassword } from "firebase/auth";
+import { trackEvent as ga4TrackEvent } from "@/lib/ga4";
 import type { Mock } from "vitest";
 
 const PENDING_KEY = "shadowtalk_auth_redirect_pending";
@@ -71,6 +80,9 @@ describe("Firebase auth adapter", () => {
     sdk.functionsBaseUrl = "";
     window.sessionStorage.clear();
     (onAuthStateChanged as unknown as Mock).mockImplementation(() => () => {});
+    // Default: every credential reports as a RETURNING user — sign-up funnel
+    // tests override per-call with mockReturnValueOnce({ isNewUser: true }).
+    sdk.getAdditionalUserInfo.mockReturnValue({ isNewUser: false });
   });
 
   it("keeps password recovery responses neutral and restricts continuation URLs", async () => {
@@ -135,6 +147,47 @@ describe("Firebase auth adapter", () => {
     const result = await createAuthAdapter().signInWithPassword({ email: "person@example.test", password: "bad" });
     expect(result.error?.message).toBe("Unable to authenticate with these details. Check them or try another sign-in method.");
     expect(result.error?.message).not.toContain("person@example.test");
+  });
+
+  it("fires GA4 sign_up exactly once when a new email/password account is created", async () => {
+    (createUserWithEmailAndPassword as unknown as Mock).mockResolvedValueOnce({ user: mockFbUser() });
+    const adapter = createAuthAdapter();
+    const result = await adapter.signUp({ email: "person@example.test", password: "secret" });
+    expect(result.error).toBeNull();
+    expect(ga4TrackEvent).toHaveBeenCalledWith("sign_up", { method: "password" });
+    const signUpCalls = (ga4TrackEvent as unknown as Mock).mock.calls.filter(([name]) => name === "sign_up");
+    expect(signUpCalls).toHaveLength(1);
+  });
+
+  it("fires GA4 sign_up for first-time OAuth users and stays silent for returning users", async () => {
+    const adapter = createAuthAdapter();
+
+    // First-time Google user → sign_up google
+    sdk.signInWithPopup.mockResolvedValueOnce({ user: mockFbUser() });
+    sdk.getAdditionalUserInfo.mockReturnValueOnce({ isNewUser: true });
+    await adapter.signInWithOAuth({ provider: "google" });
+    expect(ga4TrackEvent).toHaveBeenCalledWith("sign_up", { method: "google" });
+
+    // Returning Google user (isNewUser: false via beforeEach default) → silent
+    (ga4TrackEvent as unknown as Mock).mockClear();
+    sdk.signInWithPopup.mockResolvedValueOnce({ user: mockFbUser() });
+    await adapter.signInWithOAuth({ provider: "google" });
+    const signUpCalls = (ga4TrackEvent as unknown as Mock).mock.calls.filter(([name]) => name === "sign_up");
+    expect(signUpCalls).toHaveLength(0);
+  });
+
+  it("fires GA4 sign_up when an anonymous guest upgrades to email/password", async () => {
+    sdk.auth.currentUser = { ...mockFbUser(), isAnonymous: true };
+    sdk.linkWithCredential.mockResolvedValueOnce({ user: mockFbUser() });
+    const adapter = createAuthAdapter();
+    try {
+      const result = await adapter.linkWithEmailAndPassword({ email: "person@example.test", password: "secret" });
+      expect(result.error).toBeNull();
+      expect(ga4TrackEvent).toHaveBeenCalledWith("sign_up", { method: "password" });
+      expect(ga4TrackEvent).toHaveBeenCalledWith("account_linked", { method: "email" });
+    } finally {
+      sdk.auth.currentUser = null;
+    }
   });
 
   it("signs in via popup and returns the session immediately (no redirect handoff)", async () => {

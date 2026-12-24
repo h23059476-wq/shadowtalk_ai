@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Info } from "lucide-react";
+import { trackFounderBeginCheckout } from "@/lib/ga4Commerce";
 
 type FreeTierLimitsStripProps = {
   className?: string;
@@ -27,7 +28,11 @@ export function FreeTierLimitsStrip({ className = "", showUpgradeLink = true }: 
         </div>
       </div>
       {showUpgradeLink && (
-        <Link to="/pricing" className="shrink-0 text-primary font-medium hover:underline sm:ml-auto">
+        <Link
+          to="/pricing"
+          onClick={() => trackFounderBeginCheckout("free_tier_strip")}
+          className="shrink-0 text-primary font-medium hover:underline sm:ml-auto"
+        >
           Compare Free & Founder Lifetime →
         </Link>
       )}

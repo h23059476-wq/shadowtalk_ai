@@ -60,8 +60,17 @@ export function track(name: string, params: TrackParams = {}): void {
 
     // Mirror to Firebase Analytics (Google-side funnels) — optional by design,
     // no-op when the measurement ID is missing or blocked by an ad blocker.
+    //
+    // `page_viewed` is deliberately FIRST-PARTY ONLY: GA4 already collects
+    // page_view automatically (init + SPA history changes), so mirroring the
+    // custom event double-counted route traffic under a second name
+    // (GA4 Nov 26–Dec 23: 1,179 auto page_view vs 769 custom page_viewed).
+    // The first-party Firestore pipeline above still counts every route
+    // change for the admin dashboards (analytics_daily.page_views).
     try {
-      trackEvent(name, { ...params, session_id: session.sessionId });
+      if (name !== "page_viewed") {
+        trackEvent(name, { ...params, session_id: session.sessionId });
+      }
     } catch {
       /* analytics blocked — the first-party pipeline above still works */
     }

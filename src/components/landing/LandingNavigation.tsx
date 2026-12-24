@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { trackFounderBeginCheckout } from '@/lib/ga4Commerce';
 import {
   ArrowRight,
   X,
@@ -413,7 +414,10 @@ const LandingNavigation = ({ children }: LandingNavigationProps) => {
                         >
                           <Link
                             to="/pricing"
-                            onClick={closeDrawer}
+                            onClick={() => {
+                              trackFounderBeginCheckout("landing_nav_pricing");
+                              closeDrawer();
+                            }}
                             className="block text-neutral-300 hover:text-white transition-colors"
                           >
                             <p className="font-medium text-white">Free Access & Pricing</p>

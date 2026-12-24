@@ -210,6 +210,28 @@ function parseSseContentLines(
   return content;
 }
 
+/**
+ * GA4-safe chat mode enum for analytics metadata — NEVER anything derived
+ * from the message text. Mapping: a configured BYOK key → "byok"; the
+ * prefer-local (on-device) switch → "local_webgpu"; the shared free tier →
+ * "free". Computed at send time so the event reflects the engine actually
+ * about to serve the message.
+ */
+type Ga4ChatMode = "local_webgpu" | "byok" | "free";
+function resolveChatModeForAnalytics(): Ga4ChatMode {
+  try {
+    if (getByokConfig()?.apiKey) return "byok";
+  } catch {
+    /* fall through to the local/free checks */
+  }
+  try {
+    if (getPreferLocal()) return "local_webgpu";
+  } catch {
+    /* fall through */
+  }
+  return "free";
+}
+
 const ChatbotPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -2070,8 +2092,11 @@ Structure and Content Guidelines:
 
     try {
       const startTime = performance.now();
-      trackShadowTalkEvent("chat_message_sent", { mission_id: conversationId, user_id: user?.id, model: "turbo", tool_name: "core_chat" });
-      trackShadowTalkEvent("mission_started", { mission_id: conversationId, user_id: user?.id, model: "turbo", tool_name: "core_chat" });
+      // GA4 decoupling: regeneration re-runs a completion — it is NOT a new
+      // user-submitted message (chat_message_sent lives in handleSendMessage)
+      // and NOT a new mission (mission_started fires where an agentic tool
+      // mission actually starts). The old back-to-back pair here made both
+      // events identical clones of each other in GA4.
       await runChatCompletion(chatMessages, conversationId);
       const endTime = performance.now();
       const totalDuration = endTime - startTime;
@@ -2231,14 +2256,31 @@ Structure and Content Guidelines:
     markHasChatted();
 
     // GA4 activation funnel: first message sent in this browser session
-    // (once per session; content is never tracked).
+    // (once per session; content is never tracked). The flag is read BEFORE
+    // it is set so the same boolean can tag this send as the session's first.
+    let isFirstMessageThisSession = false;
     try {
-      if (!sessionStorage.getItem("shadowtalk_ga4_first_prompt_sent")) {
+      isFirstMessageThisSession = !sessionStorage.getItem("shadowtalk_ga4_first_prompt_sent");
+      if (isFirstMessageThisSession) {
         sessionStorage.setItem("shadowtalk_ga4_first_prompt_sent", "1");
         trackEvent("first_prompt_sent");
       }
     } catch {
       /* storage unavailable — skip */
+    }
+
+    // GA4: ONE chat_message_sent per real user-submitted message. Safe
+    // metadata only — mode is an engine enum and is_first_message a boolean;
+    // message text, mission ids and user ids never ride along. This replaces
+    // the old pair that fired only inside regeneration, which is why GA4 saw
+    // 40 chat_message_sent events vs 157 first_prompt_sent.
+    try {
+      trackShadowTalkEvent("chat_message_sent", {
+        mode: resolveChatModeForAnalytics(),
+        is_first_message: isFirstMessageThisSession,
+      });
+    } catch {
+      /* analytics must never break the send flow */
     }
 
     const userMessage: Message = {
@@ -2325,6 +2367,18 @@ Structure and Content Guidelines:
         throw new Error("Could not open a conversation for this tool request.");
       }
       const toolMessageId = (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `ai-${Date.now()}`);
+      // GA4: mission_started is DECOUPLED from chat_message_sent — it fires
+      // only here, where a real agentic tool mission begins (image generation,
+      // web search, deep research...), never on plain chat messages.
+      try {
+        trackShadowTalkEvent("mission_started", {
+          mission_id: conversationId,
+          tool_name: toolResult.tool,
+          mode: resolveChatModeForAnalytics(),
+        });
+      } catch {
+        /* analytics must never break the tool flow */
+      }
       const toolAiMessage: Message = {
         id: toolMessageId,
         type: "ai",
