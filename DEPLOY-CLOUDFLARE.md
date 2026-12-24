@@ -7,6 +7,12 @@
 > quota resets (start of the next month). This runbook moves the frontend to
 > Cloudflare Pages so ShadowTalk runs again immediately, at $0, without
 > touching anything else.
+>
+> **Status 2026-12-25:** the Git-connected Pages build in section 2 is dead —
+> Cloudflare's ~4 GB build machines can no longer finish `npm run build` (OOM,
+> see section 2b), so `shadowtalk-ai.pages.dev` and `www.shadowtalk-ai.com`
+> froze on a pre-Shadow-Core build. Firebase is still 509 (re-probed). The
+> serving path going forward is the GitHub Actions deploy in section 2b.
 
 ## 1. Why this works — what actually runs where
 
@@ -49,6 +55,36 @@ them true.
 sitemap → optional puppeteer prerender of `/blog/<slug>` routes. The
 `public/_redirects` and `public/_headers` files ship into `dist/` and are
 honored by Cloudflare Pages automatically.
+
+## 2b. Continuous deployment — GitHub Actions → wrangler direct upload (2026-12-25)
+
+The Git-connected build above stopped working: Cloudflare Pages build
+machines have ~4 GB of RAM and the Vite module graph (echarts + mermaid +
+monaco + web-llm + wllama, 7457 modules) outgrew them — the same OOM exit 134
+documented in `.github/workflows/ci.yml`, which needs
+`NODE_OPTIONS=--max-old-space-size=6144` even on GitHub's 7 GB runners.
+Every Cloudflare build since has died mid-build, and the live bundle verified
+2026-12-25 contains **zero** Shadow-Core / wllama code: the on-device model
+cannot download for any production user.
+
+`.github/workflows/deploy-cloudflare-pages.yml` replaces that pipeline:
+
+1. Builds `dist/` on GitHub's runner with the proven 6 GB heap flag.
+2. Direct-uploads `dist/` to the Pages project with `wrangler pages deploy`.
+
+One-time setup:
+
+1. Repo → **Settings → Secrets and variables → Actions** → add
+   `CLOUDFLARE_API_TOKEN` (Cloudflare API token with **Cloudflare Pages:
+   Edit** permission) and `CLOUDFLARE_ACCOUNT_ID` (dashboard → Workers &
+   Pages → right sidebar → Account ID).
+2. Cloudflare dashboard → Pages → `shadowtalk-ai` → **Settings → Build &
+   deployments → disconnect the Git integration**. A Git-connected project
+   rejects `wrangler pages deploy`; once disconnected it is a direct-upload
+   project and the command works.
+3. Push to `main` (or trigger the workflow's **Run workflow** button). Until
+   both secrets exist the job skips itself with a notice, and the Firebase
+   Hosting pipeline keeps running unchanged.
 
 ## 3. Authorize the new domain in Firebase Auth (the #1 gotcha)
 

@@ -1,0 +1,87 @@
+name: Deploy to Cloudflare Pages (GitHub-built, direct upload)
+
+# WHY THIS EXISTS
+# The Cloudflare Pages project (shadowtalk-ai) is connected to Git with build
+# command `npm run build`, but Cloudflare's build machines have ~4 GB of RAM
+# and no NODE_OPTIONS override. The Vite module graph (echarts + mermaid +
+# monaco + web-llm + wllama, 7457 modules) outgrew that heap — the exact OOM
+# documented in ci.yml ("OOM exit 134 on c11dc8f4", fixed there with
+# --max-old-space-size=6144 on GitHub's 7 GB runners). Every Cloudflare build
+# since then has died mid-build, so shadowtalk-ai.pages.dev and
+# www.shadowtalk-ai.com kept serving an old build that predates the
+# Shadow-Core-1.7B on-device model entirely (verified 2026-12-25: zero
+# Shadow-Core/wllama strings in the live bundle).
+#
+# This workflow builds on GitHub's runner with the proven 6 GB heap flag and
+# direct-uploads dist/ to the existing Pages project with wrangler.
+#
+# ONE-TIME SETUP (see DEPLOY-CLOUDFLARE.md):
+#   1. GitHub repo → Settings → Secrets and variables → Actions → add:
+#        CLOUDFLARE_API_TOKEN   (Cloudflare token with "Cloudflare Pages: Edit")
+#        CLOUDFLARE_ACCOUNT_ID  (dashboard → Workers & Pages → Account ID)
+#   2. Cloudflare dashboard → Pages → shadowtalk-ai → Settings → Build &
+#      deployments → disconnect the Git integration. A direct-upload project
+#      is required for `wrangler pages deploy`; a Git-connected project
+#      rejects it.
+# The job skips itself (with a notice) until both secrets exist.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare-pages-deploy
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gate on Cloudflare secrets
+        id: gate
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCOUNT" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID are not set — Cloudflare Pages deploy skipped. Add both repo secrets (Settings → Secrets and variables → Actions) to enable it."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.gate.outputs.skip == 'false'
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        if: steps.gate.outputs.skip == 'false'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        if: steps.gate.outputs.skip == 'false'
+        run: npm ci
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Build application
+        if: steps.gate.outputs.skip == 'false'
+        run: npm run build
+        # Same OOM guard as ci.yml: the Vite graph needs a 6 GB Node heap —
+        # well within the 7 GB available to Node on free runners.
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Deploy dist to Cloudflare Pages
+        if: steps.gate.outputs.skip == 'false'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=shadowtalk-ai --branch=main --commit-dirty=true
