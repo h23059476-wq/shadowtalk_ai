@@ -189,7 +189,17 @@ export function sanitizeGa4Params(
           const safe: Ga4SafeItem = {};
           for (const [k, v] of Object.entries(it)) {
             if (!ITEM_FIELDS.has(k)) continue;
-            if (typeof v === "string" || typeof v === "number") safe[k as keyof Ga4SafeItem] = v;
+            // Per-field narrowing — assigning `string | number` through the
+            // `keyof Ga4SafeItem` union intersects all four field types down
+            // to `never` (the TS2322 that broke CI on fafde92d). This also
+            // keeps each value in its declared slot: strings only into the
+            // id/name fields, finite numbers only into price/quantity, so a
+            // stringified price or NaN can never ride into the payload.
+            if ((k === "item_id" || k === "item_name") && typeof v === "string") {
+              safe[k] = v;
+            } else if (k === "price" || k === "quantity") {
+              if (typeof v === "number" && Number.isFinite(v)) safe[k] = v;
+            }
           }
           return safe;
         });
