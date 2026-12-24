@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Cpu, KeyRound, ExternalLink, X, Loader2, ShieldCheck, Eye, EyeOff, Check, Sparkles,
@@ -6,7 +6,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { DeviceCapability } from "@/offline/DeviceCapability";
+import { SHADOW_CORE_LOCAL_MODEL } from "@/ai/ModelRegistry";
 import { markDeviceInstallConsent } from "@/offline/BackgroundInstall";
 import {
   FREE_AI_PRESETS,
@@ -20,7 +20,7 @@ import {
  * reports `needsSetup`. Two honest, instant paths:
  *
  *  1. On-device AI: one-time Shadow-Core-1.7B install (CPU, no WebGPU needed), private, works offline.
- *     Progress streams from LocalInferenceEngine's init callback.
+ *     Progress streams from the wllama engine's download callback.
  *  2. Free cloud key: pick a preset (Google AI Studio / Groq / OpenRouter),
  *     create the free key on the provider's site, paste, save to the
  *     device-local vault. Keys never leave the browser.
@@ -53,24 +53,12 @@ const HEADLINE_PRESETS = FREE_AI_PRESETS.filter((p) => HEADLINE_PRESET_PROVIDERS
 export function ZeroSetupCard({ visible, onDismiss, onReady }: ZeroSetupCardProps) {
   const { toast } = useToast();
   const [mode, setMode] = useState<Mode>("idle");
-  const [webgpuOk, setWebgpuOk] = useState<boolean | null>(null);
   const [install, setInstall] = useState<LocalInstallState>(LOCAL_INSTALL_IDLE);
   const [preset, setPreset] = useState<FreeProviderPreset | null>(null);
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [keyError, setKeyError] = useState<string | null>(null);
   const [savingKey, setSavingKey] = useState(false);
-
-  // Detect WebGPU once while visible — drives whether the on-device path is offered.
-  useEffect(() => {
-    if (!visible) return;
-    let cancelled = false;
-    void (async () => {
-      const ok = await DeviceCapability.hasWebGPU();
-      if (!cancelled) setWebgpuOk(ok);
-    })();
-    return () => { cancelled = true; };
-  }, [visible]);
 
   const finish = (title: string, description: string) => {
     toast({ title, description });
@@ -89,24 +77,46 @@ export function ZeroSetupCard({ visible, onDismiss, onReady }: ZeroSetupCardProp
     markDeviceInstallConsent();
     setInstall({ active: true, progress: 0, text: "Preparing the on-device model…", error: null });
     try {
-      const { localInferenceEngine } = await import("@/offline/LocalInferenceEngine");
-      const ok = await localInferenceEngine.initialize((report) => {
-        const progress = typeof report?.progress === "number" ? report.progress : -1;
+      // Storage pre-check (best-effort) — fail at second zero with an honest
+      // message instead of an opaque engine error after a ~1 GB download.
+      const requiredBytes = SHADOW_CORE_LOCAL_MODEL.approxStorageRequirementMB * 1024 * 1024;
+      if (typeof navigator !== "undefined" && navigator.storage?.estimate) {
+        const estimate = await navigator.storage.estimate().catch(() => null);
+        if (estimate?.quota && estimate.usage && estimate.quota - estimate.usage < requiredBytes) {
+          throw new Error(
+            `Not enough browser storage — the model needs ~${(requiredBytes / 1e9).toFixed(1)}GB, ` +
+            `only ~${((estimate.quota - estimate.usage) / 1e9).toFixed(1)}GB free here.`,
+          );
+        }
+      }
+      // Shadow-Core-1.7B installs through the wllama engine (CPU, OPFS-cached)
+      // — the SAME path as Settings → Offline AI and the background install.
+      // It needs NO WebGPU. This card previously initialized the web-llm
+      // engine with "shadow-core-1.7b" — an id web-llm has never known — so
+      // every install failed with a generic "could not be loaded" message.
+      const { loadShadowCore, getShadowCoreError } = await import("@/services/shadowCoreEngine");
+      const ok = await loadShadowCore((progress, text) => {
         setInstall((prev) => ({
           ...prev,
           active: true,
           progress,
-          text: report?.text || prev.text,
+          text: progress >= 1 ? "Loading the model…" : text || prev.text,
         }));
       });
       if (ok) {
         finish("Private AI is ready", "Your reply now runs on-device — free, private, and offline-capable. Send your message again.");
       } else {
+        // Surface the engine's REAL failure reason (network, storage, wasm)
+        // instead of a blanket "this device can't run it" — the cloud-key
+        // hint stays so the escape hatch is always visible.
+        const reason = getShadowCoreError();
         setInstall({
           active: false,
           progress: 0,
           text: "",
-          error: "The on-device model could not be loaded on this device. A free cloud key below works everywhere.",
+          error: reason
+            ? `${reason} A free cloud key below works everywhere.`
+            : "The on-device model could not be loaded on this device. A free cloud key below works everywhere.",
         });
       }
     } catch (error) {
@@ -114,7 +124,7 @@ export function ZeroSetupCard({ visible, onDismiss, onReady }: ZeroSetupCardProp
         active: false,
         progress: 0,
         text: "",
-        error: (error as Error)?.message || "The install failed. Check the connection and retry, or use a free cloud key below.",
+        error: `${(error as Error)?.message || "The install failed. Check the connection and retry."} A free cloud key below works everywhere.`,
       });
     }
   };
@@ -149,8 +159,8 @@ export function ZeroSetupCard({ visible, onDismiss, onReady }: ZeroSetupCardProp
     onDismiss();
   };
 
-  const showLocalOption = webgpuOk === true;
-  const showKeyOption = webgpuOk !== null; // offered always once detection settled
+  // Shadow-Core-1.7B runs on CPU (wllama) — every device qualifies, with or
+  // without WebGPU. Both paths are always offered.
 
   return (
     <AnimatePresence>
@@ -181,8 +191,7 @@ export function ZeroSetupCard({ visible, onDismiss, onReady }: ZeroSetupCardProp
           </p>
 
           {/* Option 1 — on-device */}
-          {showLocalOption && (
-            <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 mb-2">
+          <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 mb-2">
               <div className="flex items-start gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
                   <Cpu className="h-4 w-4" />
@@ -190,7 +199,7 @@ export function ZeroSetupCard({ visible, onDismiss, onReady }: ZeroSetupCardProp
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-medium text-foreground">Private on-device AI</p>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    One-time ~880 MB download, then free forever and it works offline. Nothing leaves this browser.
+                    One-time ~{Math.round(SHADOW_CORE_LOCAL_MODEL.approxStorageRequirementMB / 1000)} GB download, then free forever and it works offline. Nothing leaves this browser.
                   </p>
                   {install.active && (
                     <div className="mt-2">
@@ -227,11 +236,9 @@ export function ZeroSetupCard({ visible, onDismiss, onReady }: ZeroSetupCardProp
                 </div>
               </div>
             </div>
-          )}
 
           {/* Option 2 — free cloud key */}
-          {showKeyOption && (
-            <div className="rounded-xl border border-border/80 bg-muted/30 p-3">
+          <div className="rounded-xl border border-border/80 bg-muted/30 p-3">
               <div className="flex items-start gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-400 flex items-center justify-center shrink-0">
                   <KeyRound className="h-4 w-4" />
@@ -317,7 +324,6 @@ export function ZeroSetupCard({ visible, onDismiss, onReady }: ZeroSetupCardProp
                 </div>
               </div>
             </div>
-          )}
 
           <div className="flex items-center gap-1.5 mt-2.5 text-[10px] text-slate-500">
             <ShieldCheck className="h-3 w-3 shrink-0" />

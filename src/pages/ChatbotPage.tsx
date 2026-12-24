@@ -42,7 +42,8 @@ import { inferDocumentTypeFromMessage } from "@/lib/kimiDocumentGeneration";
 
 
 
-import { streamCloudChat, isCloudChatConfigured, shouldEscalateToCloud, fitMessagesToLocal, type CloudChatMessage } from "@/lib/cloudChat";
+import { streamCloudChat, isCloudChatConfigured, shouldEscalateToCloud, fitMessagesToLocal, type CloudChatMessage, type CloudChatResult } from "@/lib/cloudChat";
+import { SHADOW_CORE_MODEL_ID, type ShadowCoreChatMessage } from "@/ai/shadowCoreModel";
 import { buildChatSystemPrompt } from "@/lib/shadowTalkPersona";
 import { loadAiAccessMode, saveAiAccessMode, getPreferLocal } from "@/lib/aiAccessMode";
 
@@ -461,9 +462,13 @@ const ChatbotPage = () => {
         if (cancelled) return;
         const state = localInferenceEngine.getState();
         if (state === "idle" || state === "error") {
-          const { findCachedLocalModelId } = await import("@/services/modelManager");
-          const cachedModelId = await findCachedLocalModelId().catch(() => null);
-          await localInferenceEngine.initialize(undefined, cachedModelId ?? undefined);
+          // Cache-gated warm-up across BOTH engines — Shadow-Core-1.7B
+          // (wllama/OPFS, the single-model catalog) first, then any legacy
+          // web-llm tier in the Cache API. Cache hits only: a cold download
+          // is owned by the consent surfaces (background install / setup
+          // card), not a mount prewarm.
+          const { warmCachedLocalEngine } = await import("@/services/modelManager");
+          await warmCachedLocalEngine().catch(() => {});
         }
       } catch {
         // Engine module unavailable — the cloud path still serves this user.
@@ -1691,28 +1696,46 @@ Structure and Content Guidelines:
           engineState = localInferenceEngine.getState();
         }
         if (engineState === "idle" || engineState === "error") {
-          const { findCachedLocalModelId } = await import("@/services/modelManager");
-          const cachedModelId = await findCachedLocalModelId().catch(() => null);
-          void localInferenceEngine.initialize(undefined, cachedModelId ?? undefined).catch(() => {});
-          // Wait on REAL cache evidence only. The old `isOffline ||` forced a
-          // 30s spin when offline with an empty cache — the engine can't
-          // download weights it doesn't have, so the honest error below must
-          // come immediately, not after a doomed wait.
-          if (cachedModelId) {
-            const warmed = await waitForLocalEngineReady(30_000, controller.signal);
-            if (warmed) engineState = "ready";
-          }
+          // Cache-gated warm-up across BOTH engines: Shadow-Core-1.7B
+          // (wllama/OPFS — the single-model catalog) and any legacy web-llm
+          // tier still in the Cache API. Never a cold download — the old
+          // unconditional initialize() here kicked off a doomed web-llm load
+          // of "shadow-core-1.7b" (an id web-llm has never known), so every
+          // prefer-local message burned 30s and bounced to cloud.
+          const { warmCachedLocalEngine } = await import("@/services/modelManager");
+          const warmed = await warmCachedLocalEngine(controller.signal).catch(() => false);
+          if (warmed) engineState = "ready";
         }
 
         if (engineState === "ready") {
-          // Context-fit before the engine: the full persona system prompt can
-          // exceed the 2k-token local window even when the payload passed the
-          // escalation check. Keeps identity/tone, newest turns verbatim.
-          let localResult = await localInferenceEngine.generate(fitMessagesToLocal(cloudMessages), {
-            signal: controller.signal,
-            temperature: 0.7,
-            onDelta: (accumulated) => pushAssistant(accumulated),
-          });
+          // Dispatch to the engine that actually warmed: Shadow-Core runs on
+          // wllama, whose state machine is separate from web-llm's — the
+          // legacy engine below would report "not loaded" against it.
+          const scApi = await import("@/services/shadowCoreEngine");
+          let localResult: CloudChatResult;
+          if (scApi.isShadowCoreLoaded()) {
+            try {
+              const { content } = await scApi.generateShadowCoreChat(cloudMessages as ShadowCoreChatMessage[], {
+                signal: controller.signal,
+                temperature: 0.7,
+                onDelta: (accumulated) => pushAssistant(accumulated),
+              });
+              localResult = { content, source: "local", modelUsed: SHADOW_CORE_MODEL_ID };
+            } catch (error) {
+              localResult = {
+                content: "",
+                error: `On-device generation failed: ${error instanceof Error ? error.message : String(error)}`,
+                source: "local",
+                modelUsed: SHADOW_CORE_MODEL_ID,
+              };
+            }
+          } else {
+            localResult = await localInferenceEngine.generate(fitMessagesToLocal(cloudMessages), {
+              signal: controller.signal,
+              temperature: 0.7,
+              onDelta: (accumulated) => pushAssistant(accumulated),
+            });
+          }
 
           // The web-llm engine acknowledged ready but failed to serve the
           // turn (GPU-lost, OOM, crashed mid-init). Before dead-ending, offer

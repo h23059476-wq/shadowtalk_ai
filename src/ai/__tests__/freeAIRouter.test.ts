@@ -70,6 +70,21 @@ vi.mock("@/services/modelManager", () => ({
   findCachedLocalModelId: modelManagerMock.findCachedLocalModelId,
 }));
 
+const shadowCoreMock = vi.hoisted(() => {
+  const state = { loaded: false, cached: false, loadResult: false };
+  return {
+    state,
+    isShadowCoreLoaded: vi.fn(() => state.loaded),
+    isShadowCoreCached: vi.fn(async () => state.cached),
+    loadShadowCore: vi.fn(async () => {
+      if (state.loadResult) state.loaded = true;
+      return state.loadResult;
+    }),
+    generateShadowCoreChat: vi.fn(async () => ({ content: "shadow-core reply" })),
+  };
+});
+vi.mock("@/services/shadowCoreEngine", () => shadowCoreMock);
+
 import { saveVaultKey, __resetKeyVaultForTests, orderedVaultEntries, type VaultEntry } from "@/lib/keyVault";
 import { __resetQuotaLedgerForTests, isProviderBlocked } from "@/lib/quotaLedger";
 import type { ByokConfig } from "@/lib/byok";
@@ -143,6 +158,13 @@ describe("streamFreeChat", () => {
     engineMock.generate.mockClear();
     modelManagerMock.isInstantModelReady.mockResolvedValue(false);
     modelManagerMock.findCachedLocalModelId.mockResolvedValue(null);
+    shadowCoreMock.state.loaded = false;
+    shadowCoreMock.state.cached = false;
+    shadowCoreMock.state.loadResult = false;
+    shadowCoreMock.isShadowCoreLoaded.mockClear();
+    shadowCoreMock.isShadowCoreCached.mockClear();
+    shadowCoreMock.loadShadowCore.mockClear();
+    shadowCoreMock.generateShadowCoreChat.mockClear();
   });
 
   it("returns the honest needsSetup result when no route exists", async () => {
@@ -268,6 +290,28 @@ describe("streamFreeChat", () => {
     // The warm-up loads the model that is ACTUALLY cached, not the tier pick.
     expect(engineMock.initialize).toHaveBeenCalledWith(undefined, "Qwen2.5-0.5B-Instruct-q4f16_1-MLC");
     expect(result.source).toBe("local");
+  });
+
+  it("serves ordinary chat from the cached Shadow-Core (wllama) without any key", async () => {
+    // The single-model catalog's engine: its GGUF lives in OPFS and NEVER in
+    // web-llm's Cache API, so the legacy warm-up below cannot see it. Fully-
+    // downloaded devices must serve on-device, not dead-end into needsSetup.
+    shadowCoreMock.state.cached = true;
+    shadowCoreMock.state.loadResult = true; // load-from-cache succeeds → loaded
+    const result = await streamFreeChat(chat("hi"));
+    expect(shadowCoreMock.loadShadowCore).toHaveBeenCalledTimes(1);
+    expect(shadowCoreMock.generateShadowCoreChat).toHaveBeenCalledTimes(1);
+    expect(result.content).toBe("shadow-core reply");
+    expect(result.source).toBe("local");
+    expect(result.modelUsed).toBe("shadow-core-1.7b");
+    expect(result.needsSetup).toBeUndefined();
+    expect(engineMock.initialize).not.toHaveBeenCalled();
+  });
+
+  it("never starts a Shadow-Core download from inside a request (cache-gated)", async () => {
+    shadowCoreMock.state.cached = false;
+    await streamFreeChat(chat("hi"));
+    expect(shadowCoreMock.loadShadowCore).not.toHaveBeenCalled();
   });
 
   it("falls back to the CACHED on-device engine when OFFLINE (regression)", async () => {

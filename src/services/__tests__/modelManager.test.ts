@@ -62,6 +62,7 @@ vi.mock("@/offline/BackgroundInstall", () => ({
 vi.mock("@/services/shadowCoreEngine", () => ({
   SHADOW_CORE_MODEL_ID: "shadow-core-1.7b",
   isShadowCoreCached: vi.fn(async () => false),
+  isShadowCoreLoaded: vi.fn(() => false),
   getShadowCoreStatus: vi.fn(() => ({ state: "idle", progress: 0, error: null })),
   loadShadowCore: vi.fn(async () => false),
   unloadShadowCore: vi.fn(async () => {}),
@@ -78,6 +79,7 @@ vi.mock("@/offline/LocalInferenceEngine", () => ({
     subscribe: vi.fn(() => () => {}),
     getState: vi.fn(),
     generate: vi.fn(),
+    waitForReady: vi.fn(async () => false),
   },
 }));
 
@@ -94,6 +96,7 @@ import {
 } from "@/utils/deviceCapabilities";
 import { getInstallDecision, hasDeviceInstallConsent, markDeviceInstallConsent, startBackgroundInstall } from "@/offline/BackgroundInstall";
 import { localInferenceEngine } from "@/offline/LocalInferenceEngine";
+import { isShadowCoreCached, isShadowCoreLoaded, loadShadowCore } from "@/services/shadowCoreEngine";
 import {
   bootstrapDefaultModels,
   deleteCachedModel,
@@ -104,6 +107,7 @@ import {
   hasModelInCache,
   initModelManager,
   switchActiveModel,
+  warmCachedLocalEngine,
   __resetModelManagerForTests,
 } from "@/services/modelManager";
 
@@ -125,7 +129,11 @@ const engineMock = localInferenceEngine as unknown as {
   subscribe: ReturnType<typeof vi.fn>;
   getState: ReturnType<typeof vi.fn>;
   generate: ReturnType<typeof vi.fn>;
+  waitForReady: ReturnType<typeof vi.fn>;
 };
+const scCachedMock = vi.mocked(isShadowCoreCached);
+const scLoadedMock = vi.mocked(isShadowCoreLoaded);
+const scLoadMock = vi.mocked(loadShadowCore);
 
 const ARCTIC_M = "snowflake-arctic-embed-m-q0f32-MLC-b4";
 const CHAT_1B = "Llama-3.2-1B-Instruct-q4f16_1-MLC";
@@ -182,6 +190,10 @@ beforeEach(() => {
   engineMock.unload.mockResolvedValue(undefined);
   engineMock.getState.mockReturnValue("idle");
   engineMock.subscribe.mockImplementation(() => () => {});
+  engineMock.waitForReady.mockResolvedValue(false);
+  scLoadedMock.mockReturnValue(false);
+  scCachedMock.mockResolvedValue(false);
+  scLoadMock.mockResolvedValue(false);
   engineMock.generate.mockResolvedValue({
     content: "ok",
     source: "local",
@@ -437,5 +449,45 @@ describe("OpenAI-compatible surfaces", () => {
     expect(res.model).toBe(ARCTIC_M);
     expect(res.data[0].embedding).toEqual([0.1, 0.2]);
     expect(res.usage).toEqual({ prompt_tokens: 5, total_tokens: 5 });
+  });
+});
+
+describe("warmCachedLocalEngine — shadow-core-first cache-gated warm-up", () => {
+  it("reports ready when Shadow-Core is already loaded", async () => {
+    scLoadedMock.mockReturnValue(true);
+    await expect(warmCachedLocalEngine()).resolves.toBe(true);
+    expect(scCachedMock).not.toHaveBeenCalled();
+    expect(engineMock.initialize).not.toHaveBeenCalled();
+  });
+
+  it("loads a cached Shadow-Core through wllama and never touches the legacy engine", async () => {
+    scCachedMock.mockResolvedValue(true);
+    scLoadMock.mockResolvedValue(true);
+    await expect(warmCachedLocalEngine()).resolves.toBe(true);
+    expect(scLoadMock).toHaveBeenCalledWith(undefined, "shadow-core-1.7b");
+    expect(engineMock.initialize).not.toHaveBeenCalled();
+    expect(engineMock.waitForReady).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the legacy MLC tier when Shadow-Core is not cached", async () => {
+    cacheMock.mockImplementation(async (id: string) => id === CHAT_1B);
+    engineMock.initialize.mockResolvedValue(true);
+    // guard check sees "not loaded", post-initialize re-check sees "loaded"
+    engineMock.isLoaded.mockReturnValueOnce(false).mockReturnValue(true);
+    await expect(warmCachedLocalEngine()).resolves.toBe(true);
+    expect(engineMock.initialize).toHaveBeenCalledWith(undefined, CHAT_1B);
+  });
+
+  it("never feeds the shadow-core id to web-llm — not even when the wllama load fails", async () => {
+    scCachedMock.mockResolvedValue(true);
+    scLoadMock.mockResolvedValue(false); // OPFS hiccup — fall through, don't poison web-llm
+    await expect(warmCachedLocalEngine()).resolves.toBe(false);
+    expect(engineMock.initialize).not.toHaveBeenCalled();
+  });
+
+  it("resolves false when nothing is cached on the device (never a cold download)", async () => {
+    await expect(warmCachedLocalEngine()).resolves.toBe(false);
+    expect(engineMock.initialize).not.toHaveBeenCalled();
+    expect(engineMock.waitForReady).not.toHaveBeenCalled();
   });
 });

@@ -12,6 +12,7 @@ import { getCachedAiAccessMode, getPreferLocal } from "@/lib/aiAccessMode";
 import { NetworkTimeoutError, isOffline, withNetworkTimeout } from "@/lib/offlineGuards";
 import type { Citation } from "@/lib/research/types";
 import { parseOpenAiUsageChunk, mergeUsage, type ProviderUsage } from "@/lib/tokenOptimizer/usage";
+import { SHADOW_CORE_MODEL_ID, type ShadowCoreChatMessage } from "@/ai/shadowCoreModel";
 
 export type CloudChatContent =
   | string
@@ -428,6 +429,27 @@ export async function streamCloudChat(
           // structured) genuinely cannot run on-device → the escalation error.
           if (offline && !hasFrontierTrigger(messages, opts)) {
             console.info(`[cloud-chat] offline cold-engine branch: state=${localInferenceEngine.getState()}`);
+            // Shadow-Core-1.7B (wllama/OPFS) first — the single-model
+            // catalog's engine. Its GGUF never appears in web-llm's Cache
+            // API, so the legacy probe below cannot see it; a fully-cached
+            // device used to dead-end into "no model" guidance offline while
+            // a working model sat on disk. Load-from-cache needs no network.
+            try {
+              const sc = await import("@/services/shadowCoreEngine");
+              if (!sc.isShadowCoreLoaded() && (await sc.isShadowCoreCached().catch(() => false))) {
+                await sc.loadShadowCore().catch(() => false);
+              }
+              if (sc.isShadowCoreLoaded()) {
+                const { content } = await sc.generateShadowCoreChat(messages as ShadowCoreChatMessage[], {
+                  temperature: opts.temperature,
+                  signal: opts.signal,
+                  onDelta: opts.onDelta,
+                });
+                return { content, source: "local", modelUsed: SHADOW_CORE_MODEL_ID };
+              }
+            } catch {
+              // wllama unavailable — the legacy warm-up below still applies.
+            }
             const { findCachedLocalModelId } = await import("@/services/modelManager");
             const cachedModelId = await findCachedLocalModelId().catch(() => null);
             console.info(`[cloud-chat] offline warm-up: cachedModelId=${cachedModelId ?? "none"}`);

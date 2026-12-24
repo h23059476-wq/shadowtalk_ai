@@ -40,6 +40,7 @@ import {
 } from "@/lib/quotaLedger";
 import { fitMessagesToLocal, hasFrontierTrigger } from "@/lib/cloudChat";
 import type { CloudChatMessage, CloudChatOptions, CloudChatResult } from "@/lib/cloudChat";
+import { SHADOW_CORE_MODEL_ID, type ShadowCoreChatMessage } from "@/ai/shadowCoreModel";
 
 // ── Error classification ─────────────────────────────────────────────────
 
@@ -200,6 +201,30 @@ export async function streamFreeChat(
 
   // ── Cloud exhausted → on-device fallback for ordinary chat ──
   if (!hasFrontierTrigger(messages, opts)) {
+    // Shadow-Core-1.7B (wllama/OPFS) — the single-model catalog's engine.
+    // Loaded → serve; OPFS-cached → load-from-cache (seconds, zero network)
+    // → serve. NEVER a cold download: consent surfaces (ZeroSetupCard,
+    // background install) own that contract. The legacy warm-up below can
+    // only see web-llm's Cache API, which never holds Shadow-Core — without
+    // this rung, a fully-downloaded device was dead-ended into the setup card
+    // with a working model sitting on disk.
+    try {
+      const sc = await import("@/services/shadowCoreEngine");
+      if (!sc.isShadowCoreLoaded() && (await sc.isShadowCoreCached().catch(() => false))) {
+        await sc.loadShadowCore().catch(() => false);
+      }
+      if (sc.isShadowCoreLoaded()) {
+        const { content } = await sc.generateShadowCoreChat(messages as ShadowCoreChatMessage[], {
+          temperature: opts.temperature,
+          signal: opts.signal,
+          onDelta: opts.onDelta,
+          maxTokens: opts.maxTokens,
+        });
+        return { content, source: "local", modelUsed: SHADOW_CORE_MODEL_ID };
+      }
+    } catch {
+      // wllama unavailable or generation failed — the legacy engine next.
+    }
     try {
       const { localInferenceEngine } = await import("@/offline/LocalInferenceEngine");
       if (localInferenceEngine.isLoaded()) {

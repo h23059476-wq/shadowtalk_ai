@@ -49,6 +49,7 @@ import {
   generateShadowCoreChat,
   getShadowCoreStatus,
   isShadowCoreCached,
+  isShadowCoreLoaded,
   loadShadowCore,
   unloadShadowCore,
 } from "@/services/shadowCoreEngine";
@@ -792,6 +793,45 @@ export async function findCachedLocalModelId(): Promise<string | null> {
     }
   }
   return null;
+}
+
+/**
+ * Warm up a local CHAT engine from what is ALREADY on this device — never a
+ * cold download (consent surfaces like the ZeroSetupCard own that).
+ *
+ * Order:
+ *   1. Shadow-Core-1.7B (wllama): loaded → done; its OPFS-cached GGUF → a
+ *      load-from-cache (seconds, no network) → done. This is the single-model
+ *      catalog's engine — the legacy warm-up paths could never even SEE this
+ *      cache, so fully-downloaded devices were dead-ended into the setup card.
+ *   2. Legacy MLC tiers: whatever web-llm still has in its Cache API (devices
+ *      that cached a model before the catalog switch) → bounded initialize.
+ *
+ * Resolves true when some chat engine is ready to generate. Bounded — an
+ * in-flight initialize gets `timeoutMs` to settle; a failed one reports
+ * immediately.
+ */
+export async function warmCachedLocalEngine(
+  signal?: AbortSignal,
+  timeoutMs: number = 45_000,
+): Promise<boolean> {
+  try {
+    if (isShadowCoreLoaded()) return true;
+    if (await isShadowCoreCached().catch(() => false)) {
+      if (await loadShadowCore(undefined, SHADOW_CORE_MODEL_ID)) return true;
+      // loadShadowCore failed (partial cache, OPFS hiccup) — fall through to
+      // the legacy tiers instead of reporting a hard no.
+    }
+  } catch {
+    // wllama unavailable on this device — legacy MLC tiers may still serve.
+  }
+  const { localInferenceEngine } = await import("@/offline/LocalInferenceEngine");
+  if (localInferenceEngine.isLoaded()) return true;
+  const cachedModelId = await findCachedLocalModelId().catch(() => null);
+  if (!cachedModelId || cachedModelId === SHADOW_CORE_MODEL_ID) return false;
+  const ok = await localInferenceEngine.initialize(undefined, cachedModelId).catch(() => false);
+  if (ok && localInferenceEngine.isLoaded()) return true;
+  return localInferenceEngine.waitForReady(timeoutMs, signal).catch(() => false);
 }
 
 // Test hooks
