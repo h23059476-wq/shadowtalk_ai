@@ -27,6 +27,13 @@ export const SHADOW_CORE_GGUF_BASENAME = "Shadow-Core-1.7B-Q4_K_M.gguf";
 export const SHADOW_CORE_GGUF_FILE = `gguf/${SHADOW_CORE_GGUF_BASENAME}`;
 /** Q4_K_M of the 1.7B — 1,099,633,440 bytes (1048.97 MB) at gguf/<basename>. */
 export const SHADOW_CORE_SIZE_MB = 1049;
+/**
+ * EXACT published size of the Q4_K_M GGUF (verified byte-for-byte at publish:
+ * HEAD content-length, then a full download). Cache entries are matched
+ * against this — an interrupted/corrupted OPFS blob must never read as
+ * "installed". All URL variants (Hub, mirror, healed) serve this same file.
+ */
+export const SHADOW_CORE_GGUF_BYTES = 1_099_633_440;
 
 /**
  * wllama cache keys have the shape `${sha1(fullURL)}_${fileName}`, so the

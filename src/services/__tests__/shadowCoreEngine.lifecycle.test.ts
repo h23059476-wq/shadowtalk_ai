@@ -76,9 +76,10 @@ import {
   loadShadowCore,
   unloadShadowCore,
 } from "@/services/shadowCoreEngine";
+import { SHADOW_CORE_GGUF_BYTES } from "@/ai/shadowCoreModel";
 
 const SC_BASENAME = "Shadow-Core-1.7B-Q4_K_M.gguf";
-const GB = 1_099_633_440;
+const GB = SHADOW_CORE_GGUF_BYTES;
 
 function currentInstance() {
   const instance = h.instances.at(-1);
@@ -96,6 +97,34 @@ beforeEach(async () => {
   await unloadShadowCore();
   await loadShadowCore();
   expect(getShadowCoreStatus().state).toBe("ready");
+});
+
+describe("isShadowCoreCached — cache size integrity gate", () => {
+  it("accepts only an EXACT-size GGUF entry (all URL variants share the basename)", async () => {
+    h.cacheEntries = [
+      { name: `d41d8cd98f00b204-${SC_BASENAME}`, size: GB }, // primary URL key
+      { name: `aabbccddeeff0011-${SC_BASENAME}`, size: GB }, // healed/mirror variant
+    ];
+    await expect(isShadowCoreCached()).resolves.toBe(true);
+  });
+
+  it("rejects a truncated/partial cache entry and reports nothing installed", async () => {
+    // A ~650MB partial blob passes the old >5e8 floor but is NOT the model —
+    // it fails at load with "tensor data is not within the file bounds".
+    h.cacheEntries = [{ name: `d41d8cd98f00b204-${SC_BASENAME}`, size: 681_771_840 }];
+    await expect(isShadowCoreCached()).resolves.toBe(false);
+  });
+
+  it("the delete sweep still removes size-mismatched orphans (self-heals a broken cache)", async () => {
+    h.cacheEntries = [
+      { name: `d41d8cd98f00b204-${SC_BASENAME}`, size: 681_771_840 }, // truncated orphan
+      { name: "ggml-qwen2.5-0.5b-instruct-q4f16_1.gguf", size: 4_000_000 },
+    ];
+    await expect(deleteShadowCoreCache()).resolves.toBe(true);
+    expect(h.cacheEntries).toEqual([
+      { name: "ggml-qwen2.5-0.5b-instruct-q4f16_1.gguf", size: 4_000_000 },
+    ]);
+  });
 });
 
 describe("fatal wasm error self-heal", () => {

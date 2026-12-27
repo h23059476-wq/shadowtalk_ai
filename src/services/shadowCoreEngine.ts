@@ -23,6 +23,7 @@ import { Wllama } from "@wllama/wllama";
 import {
   SHADOW_CORE_CLIENT_SYSTEM_PROMPT,
   SHADOW_CORE_GGUF_BASENAME,
+  SHADOW_CORE_GGUF_BYTES,
   SHADOW_CORE_HF_REPO,
   SHADOW_CORE_MODEL_ID,
   buildShadowCoreMessages,
@@ -152,12 +153,14 @@ async function getWllama(): Promise<Wllama> {
  * Scan the wllama cache index for the Shadow-Core GGUF. Scans by filename
  * instead of probing one exact URL — the cached key embeds whichever URL
  * variant downloaded it (Hub, mirror, env override, healed path), and all
- * variants share the same basename. The size floor keeps partially cached
- * shards from counting as an installed model.
+ * variants share the same basename. The EXACT size match keeps an
+ * interrupted/corrupted OPFS blob (verified to fail at load with "tensor
+ * data is not within the file bounds") from ever reading as installed —
+ * the UI then offers a clean re-download instead of a cryptic failure.
  */
 async function shadowCoreGgufCached(instance: Wllama): Promise<boolean> {
   const entries = await instance.cacheManager.list();
-  return entries.some((e) => isShadowCoreGgufCacheKey(e.name) && e.size > 5e8);
+  return entries.some((e) => isShadowCoreGgufCacheKey(e.name) && e.size === SHADOW_CORE_GGUF_BYTES);
 }
 
 /**
