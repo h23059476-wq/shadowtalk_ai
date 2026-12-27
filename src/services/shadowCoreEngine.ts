@@ -149,32 +149,53 @@ async function getWllama(): Promise<Wllama> {
 }
 
 /**
- * True when the GGUF already sits in the browser's OPFS cache. Scans the
- * cache index by filename instead of probing one exact URL — the cached
- * key embeds whichever URL variant downloaded it (Hub, mirror, env
- * override, healed path), and all variants share the same basename.
+ * Scan the wllama cache index for the Shadow-Core GGUF. Scans by filename
+ * instead of probing one exact URL — the cached key embeds whichever URL
+ * variant downloaded it (Hub, mirror, env override, healed path), and all
+ * variants share the same basename. The size floor keeps partially cached
+ * shards from counting as an installed model.
+ */
+async function shadowCoreGgufCached(instance: Wllama): Promise<boolean> {
+  const entries = await instance.cacheManager.list();
+  return entries.some((e) => isShadowCoreGgufCacheKey(e.name) && e.size > 5e8);
+}
+
+/**
+ * True when the GGUF already sits in the browser's OPFS cache.
  */
 export async function isShadowCoreCached(): Promise<boolean> {
   try {
-    const instance = await getWllama();
-    const entries = await instance.cacheManager.list();
-    return entries.some((e) => isShadowCoreGgufCacheKey(e.name) && e.size > 5e8);
+    return await shadowCoreGgufCached(await getWllama());
   } catch {
     return false;
   }
 }
 
-/** Remove the cached GGUF (best-effort; also unloads a loaded engine). */
-export async function deleteShadowCoreCache(): Promise<void> {
+/**
+ * Delete the downloaded model: unload a loaded engine first, then sweep
+ * every cached URL variant (a healed/mirror download caches under a
+ * different sha1(url) key than the primary URL, and a plain URL delete
+ * would orphan the ~1 GB blob in OPFS).
+ *
+ * Resolves `true` only when a post-delete scan of the cache index shows no
+ * Shadow-Core GGUF left — the UI can then honestly say the space was freed.
+ * `false` means the sweep could not run or files remain (storage failure,
+ * locked file); callers must surface that instead of claiming success.
+ */
+export async function deleteShadowCoreCache(): Promise<boolean> {
   try {
     await unloadShadowCore();
     const instance = await getWllama();
-    // Sweep every URL variant — a healed/mirror download caches under a
-    // different sha1(url) key than the primary URL, and a plain URL delete
-    // would orphan the ~1 GB blob in OPFS.
     await instance.cacheManager.deleteMany((e) => isShadowCoreGgufCacheKey(e.name));
   } catch {
-    // cache already gone / storage unavailable — nothing to clean
+    // Unload or sweep failed — either way we cannot claim a clean delete.
+    return false;
+  }
+  try {
+    return !(await shadowCoreGgufCached(await getWllama()));
+  } catch {
+    // Cannot verify → do not claim success.
+    return false;
   }
 }
 
@@ -296,6 +317,7 @@ export async function generateShadowCoreChat(
   if (!wllama || !isShadowCoreLoaded()) {
     throw new Error("Shadow-Core-1.7B is not loaded yet — activate it from the model manager first.");
   }
+  const instance = wllama;
   patch({ state: "generating" });
   try {
     const run = {
@@ -318,7 +340,11 @@ export async function generateShadowCoreChat(
     }
     return { content: final };
   } finally {
-    patch({ state: "ready" });
+    // Deleting the model mid-generation unloads the engine and resets the
+    // status to idle; the aborted completion then rejects into this finally.
+    // Do not resurrect "ready" over a nulled engine — only restore the flag
+    // when the instance that started the run is still the active one.
+    if (wllama === instance) patch({ state: "ready" });
   }
 }
 

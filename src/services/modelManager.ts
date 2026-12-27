@@ -171,11 +171,18 @@ export async function hasModelInCache(modelId: string): Promise<boolean> {
   return false;
 }
 
-/** Removes a cached model (unloading it first when it is the active one). */
-export async function deleteCachedModel(modelId: string): Promise<void> {
+/**
+ * Removes a cached model (unloading it first when it is the active one).
+ *
+ * Resolves `true` when the model is verifiably gone from cache afterwards —
+ * the delete UI can then tell the user the storage was freed. Resolves
+ * `false` when files may remain (Shadow-Core sweep failure, silent partial
+ * web-llm delete). web-llm hard failures still THROW so the drawer/settings
+ * error states stay visible, exactly as before.
+ */
+export async function deleteCachedModel(modelId: string): Promise<boolean> {
   if (modelId === SHADOW_CORE_MODEL_ID) {
-    await deleteShadowCoreCache();
-    return;
+    return deleteShadowCoreCache();
   }
   const { localInferenceEngine } = await import("@/offline/LocalInferenceEngine");
   if (localInferenceEngine.getCurrentModelId() === modelId && localInferenceEngine.isLoaded()) {
@@ -201,6 +208,10 @@ export async function deleteCachedModel(modelId: string): Promise<void> {
     }
   }
   if (!deletedAny && lastError) throw lastError;
+  // Honest verdict: a silent partial delete (no throw, shards left behind)
+  // must not read as success in the UI. hasModelInCache checks the default
+  // AND mirrored configs, degrading errors to "uncached".
+  return !(await hasModelInCache(modelId).catch(() => false));
 }
 
 // ── Embedding engine (second worker, lazy) ──────────────────────────────

@@ -66,7 +66,7 @@ vi.mock("@/services/shadowCoreEngine", () => ({
   getShadowCoreStatus: vi.fn(() => ({ state: "idle", progress: 0, error: null })),
   loadShadowCore: vi.fn(async () => false),
   unloadShadowCore: vi.fn(async () => {}),
-  deleteShadowCoreCache: vi.fn(async () => {}),
+  deleteShadowCoreCache: vi.fn(async () => true),
   generateShadowCoreChat: vi.fn(async () => ({ content: "" })),
 }));
 
@@ -96,7 +96,7 @@ import {
 } from "@/utils/deviceCapabilities";
 import { getInstallDecision, hasDeviceInstallConsent, markDeviceInstallConsent, startBackgroundInstall } from "@/offline/BackgroundInstall";
 import { localInferenceEngine } from "@/offline/LocalInferenceEngine";
-import { isShadowCoreCached, isShadowCoreLoaded, loadShadowCore } from "@/services/shadowCoreEngine";
+import { isShadowCoreCached, isShadowCoreLoaded, loadShadowCore, SHADOW_CORE_MODEL_ID } from "@/services/shadowCoreEngine";
 import {
   bootstrapDefaultModels,
   deleteCachedModel,
@@ -134,7 +134,6 @@ const engineMock = localInferenceEngine as unknown as {
 const scCachedMock = vi.mocked(isShadowCoreCached);
 const scLoadedMock = vi.mocked(isShadowCoreLoaded);
 const scLoadMock = vi.mocked(loadShadowCore);
-
 const ARCTIC_M = "snowflake-arctic-embed-m-q0f32-MLC-b4";
 const CHAT_1B = "Llama-3.2-1B-Instruct-q4f16_1-MLC";
 const CHAT_05B = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
@@ -356,6 +355,19 @@ describe("cache lifecycle", () => {
     engineMock.isLoaded.mockReturnValue(false);
     deleteCacheMock.mockRejectedValueOnce(new Error("locked"));
     await expect(deleteCachedModel(CHAT_1B)).rejects.toThrow("locked");
+  });
+
+  it("deleteCachedModel passes the Shadow-Core engine verdict through (honest delete)", async () => {
+    const { deleteShadowCoreCache } = await import("@/services/shadowCoreEngine");
+    const scDeleteMock = vi.mocked(deleteShadowCoreCache);
+    // Engine says files remain → the UI must hear "false", not success.
+    scDeleteMock.mockResolvedValueOnce(false);
+    await expect(deleteCachedModel(SHADOW_CORE_MODEL_ID)).resolves.toBe(false);
+    // Clean sweep → true.
+    scDeleteMock.mockResolvedValueOnce(true);
+    await expect(deleteCachedModel(SHADOW_CORE_MODEL_ID)).resolves.toBe(true);
+    // The wllama path never touches the web-llm shard cache.
+    expect(deleteCacheMock).not.toHaveBeenCalled();
   });
 });
 

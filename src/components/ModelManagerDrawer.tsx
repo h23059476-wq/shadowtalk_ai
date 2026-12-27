@@ -11,6 +11,7 @@ import {
   PauseCircle,
   Power,
   ShieldCheck,
+  Trash2,
 } from "lucide-react";
 import {
   Drawer,
@@ -103,6 +104,10 @@ export function ModelManagerDrawer({ open, onOpenChange }: ModelManagerDrawerPro
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<number | null>(null);
+  // Two-step confirm for deleting the ACTIVE model — the destructive
+  // variant of "Clear" (it also stops offline chat until re-download).
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const confirmTimer = useRef<number | null>(null);
 
   useEffect(() => subscribeModelManager(setSnap), []);
   useEffect(() => subscribeBackgroundInstall(setBgSnap), []);
@@ -139,6 +144,20 @@ export function ModelManagerDrawer({ open, onOpenChange }: ModelManagerDrawerPro
     if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
     noticeTimer.current = window.setTimeout(() => setNotice(null), 4000);
   }, []);
+
+  const armDeleteConfirm = useCallback(() => {
+    setConfirmDelete(true);
+    if (confirmTimer.current) window.clearTimeout(confirmTimer.current);
+    confirmTimer.current = window.setTimeout(() => setConfirmDelete(false), 4000);
+  }, []);
+
+  // A closed drawer must never resurrect an armed destructive confirm.
+  useEffect(() => {
+    if (!drawerOpen) {
+      setConfirmDelete(false);
+      if (confirmTimer.current) window.clearTimeout(confirmTimer.current);
+    }
+  }, [drawerOpen]);
 
   const tiers: TierView[] = useMemo(() => {
     const memory = caps?.deviceMemoryGB;
@@ -231,11 +250,43 @@ export function ModelManagerDrawer({ open, onOpenChange }: ModelManagerDrawerPro
     async (id: string) => {
       setBusyId(id);
       try {
-        await deleteCachedModel(id);
-        flash("Cache cleared.");
+        const ok = await deleteCachedModel(id);
+        flash(
+          ok
+            ? "Cache cleared."
+            : "Cache partly cleared — some files may remain. Retry, or clear this site's storage from your browser settings.",
+        );
         refreshCached();
       } catch {
         flash("Could not clear this model's cache.");
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [flash, refreshCached],
+  );
+
+  /**
+   * Delete the ACTIVE Shadow-Core model: unloads the engine (offline chat
+   * falls back to the cloud/BYOK path immediately) and frees the ~1 GB OPFS
+   * cache. deleteCachedModel routes this to the wllama sweep and returns an
+   * honest verdict — a partial delete is reported as such, never as success.
+   */
+  const handleDeleteActive = useCallback(
+    async (id: string) => {
+      setConfirmDelete(false);
+      if (confirmTimer.current) window.clearTimeout(confirmTimer.current);
+      setBusyId(id);
+      try {
+        const ok = await deleteCachedModel(id);
+        flash(
+          ok
+            ? "Model deleted — download again to chat offline."
+            : "Could not fully delete the model — some files may remain. Retry, or clear this site's storage from your browser settings.",
+        );
+        refreshCached();
+      } catch {
+        flash("Could not delete the model — try again.");
       } finally {
         setBusyId(null);
       }
@@ -403,6 +454,31 @@ export function ModelManagerDrawer({ open, onOpenChange }: ModelManagerDrawerPro
                             disabled={busyId !== null}
                           >
                             <Power className="h-3 w-3" /> Activate
+                          </Button>
+                        )}
+                        {row.id === SHADOW_CORE_MODEL_ID && row.cached && row.active && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className={
+                              confirmDelete
+                                ? "h-7 gap-1 bg-destructive/15 px-2 text-[11px] text-destructive hover:bg-destructive/25"
+                                : "h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-destructive"
+                            }
+                            onClick={() => {
+                              if (confirmDelete) void handleDeleteActive(row.id);
+                              else armDeleteConfirm();
+                            }}
+                            disabled={busyId !== null || scStatus.state === "generating"}
+                            aria-label={`Delete the downloaded ${row.displayName} model`}
+                            title={
+                              confirmDelete
+                                ? "Tap again to delete the model and free ~1 GB"
+                                : "Delete the downloaded model — offline chat needs a re-download afterwards"
+                            }
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            {confirmDelete ? "Confirm delete" : "Delete"}
                           </Button>
                         )}
                         {row.cached && !row.active && (

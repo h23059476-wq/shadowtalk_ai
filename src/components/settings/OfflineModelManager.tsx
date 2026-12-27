@@ -161,9 +161,18 @@ export const OfflineModelManager: React.FC = () => {
 
   const clearShadowCore = async () => {
     setScBusy(true);
+    setError(null);
     try {
-      await deleteCachedModel(SHADOW_CORE_MODEL_ID);
+      // deleteCachedModel routes Shadow-Core to the wllama sweep (unload
+      // first) and returns an honest verdict — a partial delete must not
+      // read as success.
+      const ok = await deleteCachedModel(SHADOW_CORE_MODEL_ID);
       await refreshShadowCore();
+      if (!ok) {
+        setError(
+          "Could not fully delete the cached model — some files may remain. Retry, or clear this site's storage from your browser settings.",
+        );
+      }
     } catch {
       setError("Could not delete the cached model.");
     } finally {
@@ -291,8 +300,17 @@ export const OfflineModelManager: React.FC = () => {
                     size="sm"
                     variant="ghost"
                     className="h-7 w-7 p-0 text-muted-foreground hover:text-rose-400"
-                    disabled={scBusy}
-                    title="Delete cached model"
+                    disabled={
+                      scBusy ||
+                      scStatus.state === "downloading" ||
+                      scStatus.state === "loading" ||
+                      scStatus.state === "generating"
+                    }
+                    title={
+                      scStatus.state === "generating"
+                        ? "Wait for the current reply to finish, then delete"
+                        : "Delete cached model"
+                    }
                     onClick={() => void clearShadowCore()}
                   >
                     <Trash2 className="h-3.5 w-3.5" />

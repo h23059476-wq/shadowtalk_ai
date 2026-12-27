@@ -92,7 +92,7 @@ vi.mock("@/services/shadowCoreEngine", () => ({
   loadShadowCore: scMock.loadShadowCore,
   subscribeShadowCore: scMock.subscribeShadowCore,
   unloadShadowCore: vi.fn(async () => {}),
-  deleteShadowCoreCache: vi.fn(async () => {}),
+  deleteShadowCoreCache: vi.fn(async () => true),
   generateShadowCoreChat: vi.fn(async () => ({ content: "" })),
   scMock,
 }));
