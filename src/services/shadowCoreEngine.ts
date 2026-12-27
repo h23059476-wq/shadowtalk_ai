@@ -252,18 +252,44 @@ export async function loadShadowCore(
   }
 }
 
-/** Stop inference and free the wasm instance. */
-export async function unloadShadowCore(): Promise<void> {
+/**
+ * Tear down the wasm instance WITHOUT touching the engine status — callers
+ * decide what the status becomes (idle on explicit unload; a fresh instance
+ * on the next load after a fatal crash).
+ */
+async function disposeShadowCoreInstance(): Promise<void> {
   const instance = wllama;
+  wllama = null;
+  loadPromise = null;
   if (!instance) return;
   try {
     await instance.exit();
   } catch {
-    // already dead
+    // dead worker — exactly why dispose is being called
   }
-  wllama = null;
-  loadPromise = null;
+}
+
+/** Stop inference and free the wasm instance. */
+export async function unloadShadowCore(): Promise<void> {
+  await disposeShadowCoreInstance();
   patch({ state: "idle", progress: 0 });
+}
+
+/**
+ * Fatal wasm-runtime failures, vs. recoverable ones.
+ *
+ * When the wasm aborts natively (llama.cpp assert / OOM), wllama TERMINATES
+ * its worker and latches the error — every later action on that instance
+ * rejects with the SAME RuntimeError, so the instance can never serve
+ * another token and every subsequent chat fails until page reload. These
+ * must dispose the instance (the next message re-warms it from the OPFS
+ * cache with a fresh worker). A user cancel surfaces as `AbortError` and
+ * keeps the worker alive — disposing there would drop a healthy engine and
+ * force a needless re-load on the next message.
+ */
+function isFatalWasmError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return error.name === "RuntimeError" || /\(ABORT\)|Wllama runtime/i.test(error.message);
 }
 
 /**
@@ -339,11 +365,22 @@ export async function generateShadowCoreChat(
       final = raw.trim();
     }
     return { content: final };
+  } catch (error) {
+    if (wllama === instance && isFatalWasmError(error)) {
+      // Poisoned engine: wllama terminated the worker and latched the
+      // failure, so keeping the instance would fail EVERY later reply
+      // until page reload (seen live as repeating "(ABORT)" errors).
+      // Dispose now — the chat flow's warm-up path re-creates the engine
+      // from the OPFS cache on the next message.
+      console.warn("[shadow-core] fatal wasm error — disposing engine; next use re-loads from cache:", error);
+      await disposeShadowCoreInstance();
+      patch({ state: "idle", progress: 0 });
+    }
+    throw error;
   } finally {
-    // Deleting the model mid-generation unloads the engine and resets the
-    // status to idle; the aborted completion then rejects into this finally.
-    // Do not resurrect "ready" over a nulled engine — only restore the flag
-    // when the instance that started the run is still the active one.
+    // If the model was unloaded mid-generation (delete button) or the engine
+    // was just disposed after a fatal crash, the status is already idle —
+    // do not resurrect "ready" over a nulled engine.
     if (wllama === instance) patch({ state: "ready" });
   }
 }

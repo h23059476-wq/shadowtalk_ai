@@ -1,5 +1,5 @@
 /**
- * ShadowCoreEngine — model deletion (`deleteShadowCoreCache`).
+ * ShadowCoreEngine — model deletion and crash lifecycle.
  *
  * Pins the delete contract the UI's Delete button relies on:
  *  - deleting a LOADED model unloads the engine first (status → idle, the
@@ -9,7 +9,11 @@
  *  - the verdict is honest: `true` only when a post-delete scan shows no
  *    Shadow-Core GGUF left, `false` on sweep failure or leftover files;
  *  - a model unloaded MID-GENERATION never flips back to "ready" (the
- *    aborted completion's finally must not resurrect a nulled engine).
+ *    aborted completion's finally must not resurrect a nulled engine);
+ *  - a FATAL wasm abort (RuntimeError — wllama terminates its worker and
+ *    latches the failure) disposes the poisoned instance so the next
+ *    message self-heals instead of failing until page reload, while a
+ *    user-cancel AbortError keeps the healthy engine untouched.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
@@ -26,6 +30,8 @@ const h = vi.hoisted(() => ({
   deleteBehavior: "ok" as "ok" | "throw" | "keep",
   /** When set, createChatCompletion adopts this promise (hangs until settled). */
   hangPromise: null as Promise<unknown> | null,
+  /** When set, the NEXT createChatCompletion call rejects with this error. */
+  failNextWith: null as Error | null,
 }));
 
 vi.mock("@wllama/wllama", () => {
@@ -33,7 +39,15 @@ vi.mock("@wllama/wllama", () => {
     constructor() {
       h.instances.push(this);
     }
-    createChatCompletion = vi.fn(async () => (h.hangPromise ? h.hangPromise : {}));
+    createChatCompletion = vi.fn(async () => {
+      if (h.failNextWith) {
+        const error = h.failNextWith;
+        h.failNextWith = null;
+        throw error;
+      }
+      if (h.hangPromise) return h.hangPromise;
+      return {};
+    });
     loadModelFromUrl = vi.fn(async () => {});
     exit = vi.fn(async () => {});
     cacheManager = {
@@ -76,11 +90,56 @@ beforeEach(async () => {
   h.cacheEntries = [];
   h.deleteBehavior = "ok";
   h.hangPromise = null;
+  h.failNextWith = null;
   // Whatever the previous test left behind (idle, ready, or a nulled engine),
   // start this one from a clean, LOADED engine.
   await unloadShadowCore();
   await loadShadowCore();
   expect(getShadowCoreStatus().state).toBe("ready");
+});
+
+describe("fatal wasm error self-heal", () => {
+  function makeRuntimeAbort() {
+    const error = new Error("(ABORT)");
+    error.name = "RuntimeError";
+    return error;
+  }
+
+  it("disposes the poisoned engine on a native wasm abort and self-heals on the next load", async () => {
+    h.failNextWith = makeRuntimeAbort();
+
+    await expect(generateShadowCoreChat([{ role: "user", content: "hi" }])).rejects.toThrow("(ABORT)");
+
+    // The engine is disposed, not left "ready" over a dead worker.
+    expect(getShadowCoreStatus().state).toBe("idle");
+    const instancesBefore = h.instances.length;
+
+    // The next message re-warms the engine (OPFS cache) with a FRESH worker
+    // and succeeds — the user is never stuck failing until page reload.
+    await expect(loadShadowCore()).resolves.toBe(true);
+    expect(h.instances.length).toBe(instancesBefore + 1);
+    await expect(generateShadowCoreChat([{ role: "user", content: "hi" }])).resolves.toMatchObject({
+      content: "",
+    });
+    expect(getShadowCoreStatus().state).toBe("ready");
+  });
+
+  it("keeps the healthy engine on a user-cancel AbortError", async () => {
+    const cancel = new Error("Operation aborted");
+    cancel.name = "AbortError";
+    h.failNextWith = cancel;
+    const instancesBefore = h.instances.length;
+
+    await expect(generateShadowCoreChat([{ role: "user", content: "hi" }])).rejects.toThrow("Operation aborted");
+
+    // A cancel does NOT terminate the worker — the engine stays ready and
+    // the SAME instance keeps serving (no wasteful re-load).
+    expect(getShadowCoreStatus().state).toBe("ready");
+    await expect(generateShadowCoreChat([{ role: "user", content: "hi" }])).resolves.toMatchObject({
+      content: "",
+    });
+    expect(h.instances.length).toBe(instancesBefore);
+  });
 });
 
 describe("deleteShadowCoreCache", () => {
