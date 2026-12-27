@@ -5,7 +5,7 @@
  * "Fast" and "Thinking".
  */
 import { useEffect, useState } from "react";
-import { isShadowCoreThinkingEnabled, subscribeShadowCoreThinking } from "@/lib/shadowCoreThinking";
+import { isShadowCoreThinkingEnabled, setShadowCoreThinkingEnabled, subscribeShadowCoreThinking } from "@/lib/shadowCoreThinking";
 
 export function useShadowCoreThinking(): [boolean, (enabled: boolean) => void] {
   const [enabled, setEnabled] = useState(isShadowCoreThinkingEnabled());
