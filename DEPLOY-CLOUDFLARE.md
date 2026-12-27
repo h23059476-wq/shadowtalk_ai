@@ -13,6 +13,25 @@
 > see section 2b), so `shadowtalk-ai.pages.dev` and `www.shadowtalk-ai.com`
 > froze on a pre-Shadow-Core build. Firebase is still 509 (re-probed). The
 > serving path going forward is the GitHub Actions deploy in section 2b.
+>
+> **Status 2026-12-28 — FIXED, production is live again.** The Pages project
+> was verified via the Cloudflare API to be a **direct-upload project
+> already** (`GET /accounts/{id}/pages/projects/shadowtalk-ai` →
+> `source: null`), so
+> the old "disconnect the Git integration" step was never needed. A bridge
+> deploy from the build sandbox (4 GB RAM) shipped `dist/` to production with
+> `wrangler pages deploy` using the stored Cloudflare API token:
+> deployment `e1705671.shadowtalk-ai.pages.dev`, live on
+> `shadowtalk-ai.pages.dev` **and** `www.shadowtalk-ai.com` (both serve the
+> new bundle — re-crawl found Shadow-Core / wllama / GA4-guard markers). The
+> sandbox build only succeeded with `vite.config.deploy.mts` (wraps
+> `vite.config.ts`, sets `build.reportCompressedSize: false` — the gzip size
+> report was the post-render memory spike that OOM-killed the build; output
+> bytes are identical). For continuous deployment, section 2b's GitHub
+> Actions workflow remains the long-term path once repo secrets exist; until
+> then repeat the bridge deploy (`scripts/deploy_pages_bridge.sh`). Apex
+> `shadowtalk-ai.com` still 509s (zone `pending` at Cloudflare — apex DNS is
+> still parked at Firebase; see section 4).
 
 ## 1. Why this works — what actually runs where
 
@@ -78,10 +97,10 @@ One-time setup:
    `CLOUDFLARE_API_TOKEN` (Cloudflare API token with **Cloudflare Pages:
    Edit** permission) and `CLOUDFLARE_ACCOUNT_ID` (dashboard → Workers &
    Pages → right sidebar → Account ID).
-2. Cloudflare dashboard → Pages → `shadowtalk-ai` → **Settings → Build &
-   deployments → disconnect the Git integration**. A Git-connected project
-   rejects `wrangler pages deploy`; once disconnected it is a direct-upload
-   project and the command works.
+2. ~~Disconnect the Git integration~~ — **not needed**: the project was
+   verified direct-upload on 2026-12-28 (`source: null` via the API). If it
+   ever gets re-connected to Git, `wrangler pages deploy` will fail until it
+   is disconnected again in Pages → Settings → Build & deployments.
 3. Push to `main` (or trigger the workflow's **Run workflow** button). Until
    both secrets exist the job skips itself with a notice, and the Firebase
    Hosting pipeline keeps running unchanged.

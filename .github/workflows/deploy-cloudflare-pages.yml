@@ -19,10 +19,12 @@ name: Deploy to Cloudflare Pages (GitHub-built, direct upload)
 #   1. GitHub repo → Settings → Secrets and variables → Actions → add:
 #        CLOUDFLARE_API_TOKEN   (Cloudflare token with "Cloudflare Pages: Edit")
 #        CLOUDFLARE_ACCOUNT_ID  (dashboard → Workers & Pages → Account ID)
-#   2. Cloudflare dashboard → Pages → shadowtalk-ai → Settings → Build &
-#      deployments → disconnect the Git integration. A direct-upload project
-#      is required for `wrangler pages deploy`; a Git-connected project
-#      rejects it.
+#   The Pages project is already DIRECT-UPLOAD (verified 2026-12-28 via the
+#   API: GET /accounts/{id}/pages/projects/shadowtalk-ai → source: null), so
+#   no Git-integration disconnect is needed. Until the two secrets exist this
+#   job skips itself (with a notice); production meanwhile gets bridge deploys
+#   via wrangler from the build sandbox (scripts/deploy_pages_bridge.sh,
+#   latest bridge deploy 2026-12-28: e1705671.shadowtalk-ai.pages.dev).
 # The job skips itself (with a notice) until both secrets exist.
 
 on:
