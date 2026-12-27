@@ -20,6 +20,7 @@ import {
   __setShadowCoreEnvForTests,
   isShadowCoreGgufCacheKey,
   resolveShadowCoreGgufUrl,
+  stripThinkArtifacts,
 } from "@/ai/shadowCoreModel";
 
 afterEach(() => {
@@ -83,5 +84,46 @@ describe("isShadowCoreGgufCacheKey", () => {
     // The old dotted name must NOT match — it never existed on the Hub.
     expect(isShadowCoreGgufCacheKey("aaa_Shadow-Core-1.7B.Q4_K_M.gguf")).toBe(false);
     expect(isShadowCoreGgufCacheKey("tokenizer.json")).toBe(false);
+  });
+});
+
+describe("stripThinkArtifacts", () => {
+  it("drops the LFM3 template's empty think prefix (fastest mode)", () => {
+    expect(stripThinkArtifacts("<think></think>I'm Shadow-Core.")).toBe("I'm Shadow-Core.");
+  });
+
+  it("drops a real reasoning block and keeps the answer", () => {
+    expect(stripThinkArtifacts("<think>Let me check the docs.</think>Here is the answer.")).toBe(
+      "Here is the answer.",
+    );
+  });
+
+  it("hides an unterminated think block (still streaming) without leaking its text", () => {
+    expect(stripThinkArtifacts("<think>partial reas")).toBe("");
+    expect(stripThinkArtifacts("Hello <think>secret reasoning…")).toBe("Hello");
+  });
+
+  it("keeps the visible prefix stable across streamed deltas", () => {
+    const deltas = ["<think>", "</", "think>", "</think>", "Hel", "lo ", "world"];
+    let acc = "";
+    const seen: string[] = [];
+    for (const d of deltas) {
+      acc += d;
+      seen.push(stripThinkArtifacts(acc));
+    }
+    // The visible text may only GROW — a chat bubble must never flicker
+    // reasoning in and out mid-stream.
+    for (let i = 1; i < seen.length; i++) {
+      expect(seen[i].startsWith(seen[i - 1])).toBe(true);
+    }
+    expect(seen[seen.length - 1]).toBe("Hello world");
+  });
+
+  it("passes through plain answers untouched", () => {
+    expect(stripThinkArtifacts("Just the answer, no scaffold.")).toBe("Just the answer, no scaffold.");
+  });
+
+  it("handles multiple complete think blocks", () => {
+    expect(stripThinkArtifacts("<think>a</think><think>b</think>Answer")).toBe("Answer");
   });
 });

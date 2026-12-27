@@ -28,8 +28,10 @@ import {
   buildShadowCoreMessages,
   isShadowCoreGgufCacheKey,
   resolveShadowCoreGgufUrl,
+  stripThinkArtifacts,
   type ShadowCoreChatMessage,
 } from "@/ai/shadowCoreModel";
+import { isShadowCoreThinkingEnabled } from "@/lib/shadowCoreThinking";
 
 export { SHADOW_CORE_MODEL_ID };
 
@@ -49,6 +51,14 @@ export interface ShadowCoreGenerateOptions {
   onDelta?: (accumulated: string) => void;
   /** Max new tokens (default 1024 — the model is tuned for short replies). */
   maxTokens?: number;
+  /**
+   * Controllable reasoning (LFM3 `enable_thinking`). When omitted, the
+   * device-local preference (`shadowCoreThinking`) applies — fast answers
+   * by default. `true` lets the model reason in a `<think>…</think>` block
+   * before answering (slower); `false` renders the trained instant
+   * empty-think prefix so the first token is already the answer.
+   */
+  thinking?: boolean;
 }
 
 let wllama: Wllama | null = null;
@@ -235,6 +245,49 @@ export async function unloadShadowCore(): Promise<void> {
   patch({ state: "idle", progress: 0 });
 }
 
+/**
+ * One chat completion run against the loaded wllama instance. Streams the
+ * RAW model output through `onDelta` — but only what the caller should SEE:
+ * with thinking disabled the LFM3 `<think>` scaffold (template-inserted
+ * empty pair or a real reasoning block) is stripped from every delta, so
+ * the chat bubble only ever shows answer text.
+ */
+async function runShadowCoreCompletion(
+  messages: ShadowCoreChatMessage[],
+  run: {
+    enableThinking: boolean;
+    temperature: number;
+    maxTokens: number;
+    signal?: AbortSignal;
+    onDelta?: (accumulated: string) => void;
+  },
+): Promise<string> {
+  let accumulated = "";
+  await wllama!.createChatCompletion({
+    messages: buildShadowCoreMessages(messages),
+    // Controllable reasoning — the LFM3 template accepts enable_thinking
+    // (see training/shadow-core-1.7b: "integrations can re-enable thinking
+    // via enable_thinking=True"). Explicit in BOTH modes so rendering never
+    // depends on the template's implicit default.
+    chat_template_kwargs: { enable_thinking: run.enableThinking },
+    max_tokens: run.maxTokens,
+    temperature: run.temperature,
+    top_k: 50,
+    cache_prompt: true,
+    abortSignal: run.signal,
+    stream: true,
+    onData: (chunk) => {
+      const delta = chunk?.choices?.[0]?.delta?.content;
+      if (typeof delta === "string" && delta) {
+        accumulated += delta;
+        const visible = run.enableThinking ? accumulated : stripThinkArtifacts(accumulated);
+        run.onDelta?.(visible);
+      }
+    },
+  });
+  return accumulated;
+}
+
 /** Chat completion on the loaded model, shield always prepended. */
 export async function generateShadowCoreChat(
   messages: ShadowCoreChatMessage[],
@@ -245,24 +298,25 @@ export async function generateShadowCoreChat(
   }
   patch({ state: "generating" });
   try {
-    let accumulated = "";
-    await wllama.createChatCompletion({
-      messages: buildShadowCoreMessages(messages),
-      max_tokens: options.maxTokens ?? 1024,
+    const run = {
+      enableThinking: options.thinking ?? isShadowCoreThinkingEnabled(),
       temperature: options.temperature ?? 0.1,
-      top_k: 50,
-      cache_prompt: true,
-      abortSignal: options.signal,
-      stream: true,
-      onData: (chunk) => {
-        const delta = chunk?.choices?.[0]?.delta?.content;
-        if (typeof delta === "string" && delta) {
-          accumulated += delta;
-          options.onDelta?.(accumulated);
-        }
-      },
-    });
-    return { content: accumulated.trim() };
+      maxTokens: options.maxTokens ?? 1024,
+      signal: options.signal,
+      onDelta: options.onDelta,
+    };
+    let raw = await runShadowCoreCompletion(messages, run);
+    let final = (run.enableThinking ? raw : stripThinkArtifacts(raw)).trim();
+    if (!run.enableThinking && !final && raw.trim()) {
+      // Safety net: the model ignored the empty-think contract and produced
+      // ONLY an (unclosed) think block — after stripping there is no answer
+      // at all. Regenerate once with thinking allowed so the user still
+      // gets a reply instead of an empty bubble. Rare: with thinking
+      // disabled the template renders the instant-close prefix itself.
+      raw = await runShadowCoreCompletion(messages, { ...run, enableThinking: true });
+      final = raw.trim();
+    }
+    return { content: final };
   } finally {
     patch({ state: "ready" });
   }

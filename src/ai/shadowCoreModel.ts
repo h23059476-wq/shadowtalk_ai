@@ -101,6 +101,40 @@ export interface ShadowCoreChatMessage {
 }
 
 /**
+ * Remove reasoning artifacts from a Shadow-Core completion so the chat UI
+ * never shows the model's thinking scaffold.
+ *
+ * Why this exists: the LFM3 chat template bakes a `<think></think>` prefix
+ * into every assistant turn (the training kit's "fastest mode" — an instant
+ * empty think-close), and when thinking is re-enabled the model can emit a
+ * real `<think>…</think>` block before the answer. Either way the literal
+ * tags must never reach the user's chat bubble.
+ *
+ * Streaming contract: the visible prefix only ever GROWS — complete blocks
+ * are removed, and an unterminated `<think>` hides everything from its
+ * opening tag onward until the close arrives, so a streamed answer never
+ * flickers partial reasoning mid-bubble.
+ */
+export function stripThinkArtifacts(text: string): string {
+  // Fast path: no scaffold at all — pass the delta through untouched so a
+  // plain streamed answer keeps its exact bytes (including any leading
+  // whitespace the model legitimately produced).
+  if (!text.includes("<think>") && !text.includes("</think>")) return text;
+  // Drop complete <think>…</think> blocks (empty template pair included),
+  // then any stray close tags left over from split/partial sequences.
+  const closed = text.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/<\/think>/g, "");
+  // Unterminated <think>: block still streaming (or never closed) — hide it
+  // and everything after it; the whitespace before the cut goes too so the
+  // visible prefix is identical to the post-close continuation.
+  const open = closed.indexOf("<think>");
+  if (open !== -1) return closed.slice(0, open).trimEnd();
+  // Only the LEADING whitespace is trimmed here: removals happen at the
+  // start of the visible text (the think prefix sits before the answer), so
+  // the tail — and therefore the streamed prefix — stays stable.
+  return closed.replace(/^\s+/, "");
+}
+
+/**
  * Prepend the identity shield as the FIRST system message (before any
  * app-owned system block — persona, memory, document directives). llama.cpp
  * merges consecutive system messages, so the shield always reads first.

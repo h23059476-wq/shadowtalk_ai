@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useMemo, useState } from "react";
 import { getChatEnterToSend } from "@/lib/profilePreferences";
-import { Send, Mic, MicOff, Square, Sparkles, Volume2, ArrowUp, Globe, Lightbulb } from "lucide-react";
+import { Send, Mic, MicOff, Square, Sparkles, Volume2, ArrowUp, Globe, Lightbulb, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { FileUpload } from "@/components/chat/FileUpload";
@@ -49,6 +49,16 @@ interface ChatInputProps {
   onSuggestionChange?: (suggestion: string) => void;
   /** Whether image generation can run right now (BYOK image key or shared fallback). */
   imageReady?: boolean;
+  /**
+   * Show the Shadow-Core thinking toggle (composer toolbar). Rendered only
+   * when the on-device engine is the active responder — the toggle controls
+   * its `enable_thinking` template flag, not cloud models.
+   */
+  showThinkingToggle?: boolean;
+  /** Current thinking preference: true = model may reason, false = fast. */
+  thinkingEnabled?: boolean;
+  /** Flip the thinking preference. */
+  onToggleThinking?: () => void;
 }
 
 const ChatInputInner = ({
@@ -77,6 +87,9 @@ const ChatInputInner = ({
   onPromptClear,
   onSuggestionChange,
   imageReady = true,
+  showThinkingToggle = false,
+  thinkingEnabled = false,
+  onToggleThinking,
 }: ChatInputProps) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [slashMenuOpen, setSlashMenuOpen] = useState(false);
@@ -297,6 +310,29 @@ const ChatInputInner = ({
                     <Lightbulb className="h-3.5 w-3.5" />
                     <span>Reason</span>
                   </button>
+                  {/* Shadow-Core thinking toggle — on-device model only.
+                      OFF (default) = trained instant answer, fastest replies;
+                      ON = the model may reason in a think block first. */}
+                  {showThinkingToggle && (
+                    <button
+                      type="button"
+                      onClick={onToggleThinking}
+                      disabled={isLoading}
+                      className={cn(
+                        "shadowtalk-composer__tool",
+                        thinkingEnabled && "shadowtalk-composer__tool--reason"
+                      )}
+                      aria-pressed={thinkingEnabled}
+                      title={
+                        thinkingEnabled
+                          ? "On-device thinking is on — replies may reason before answering"
+                          : "On-device thinking is off — fastest replies"
+                      }
+                    >
+                      {thinkingEnabled ? <Lightbulb className="h-3.5 w-3.5" /> : <Zap className="h-3.5 w-3.5" />}
+                      <span>{thinkingEnabled ? "Thinking" : "Fast"}</span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-0.5 sm:gap-1">

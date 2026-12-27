@@ -53,6 +53,8 @@ import { LegacyVaultRecoveryDialog } from "@/components/chat/LegacyVaultRecovery
 import { SETTINGS_SPRING } from "@/lib/settingsMotion";
 import { useChatSidebarCollapse } from "@/hooks/useChatSidebarCollapse";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useShadowCoreThinking } from "@/hooks/useShadowCoreThinking";
+import { getShadowCoreStatus, subscribeShadowCore } from "@/services/shadowCoreEngine";
 import { useIosKeyboard } from "@/hooks/useIosKeyboard";
 import { ChatMobileNavDrawer } from "@/components/chat/ChatMobileNavDrawer";
 import { useShadowMemoryContext } from "@/contexts/ShadowMemoryContext";
@@ -434,6 +436,18 @@ const ChatbotPage = () => {
   // enabled but the local engine is not loaded, so a cloud reply is never a
   // SILENT provider switch.
   const preferLocalNoticeShownRef = useRef(false);
+  // Shadow-Core thinking toggle — shown in the composer while the on-device
+  // engine is the active responder. The preference itself lives in
+  // shadowCoreThinking (device-local) and is applied inside the engine.
+  const [scEngineActive, setScEngineActive] = useState(
+    getShadowCoreStatus().state === "ready" || getShadowCoreStatus().state === "generating",
+  );
+  useEffect(() => {
+    const apply = (s: { state: string }) => setScEngineActive(s.state === "ready" || s.state === "generating");
+    apply(getShadowCoreStatus());
+    return subscribeShadowCore(apply);
+  }, []);
+  const [thinkingEnabled, setThinkingEnabled] = useShadowCoreThinking();
   useEffect(() => { messagesRef.current = messages; }, [messages]);
 
   // Background install just landed — announce the silent flip to on-device
@@ -3006,6 +3020,11 @@ Structure and Content Guidelines:
     promptSuggestion,
     onPromptAccept: setMessage,
     onPromptClear: handlePromptClear,
+    // Shadow-Core thinking toggle — visible while the on-device engine is
+    // the active responder; OFF is the trained fastest mode.
+    showThinkingToggle: scEngineActive,
+    thinkingEnabled,
+    onToggleThinking: () => setThinkingEnabled(!thinkingEnabled),
   }), [
     message,
     handleInputSend,
@@ -3021,6 +3040,9 @@ Structure and Content Guidelines:
 
     promptSuggestion,
     handlePromptClear,
+    scEngineActive,
+    thinkingEnabled,
+    setThinkingEnabled,
   ]);
 
 
