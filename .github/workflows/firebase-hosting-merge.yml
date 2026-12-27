@@ -63,12 +63,22 @@ jobs:
       # The functions/ source stays in the repo as reference; ci.yml still
       # type-checks it.
       # ------------------------------------------------------------------
-      - uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          channelId: live
-          projectId: shadowtalk-ai-7a513
+      # ------------------------------------------------------------------
+      # Hosting deploy — plain pinned firebase-tools@14 instead of
+      # FirebaseExtended/action-hosting-deploy@v0. That action runs
+      # `npx firebase-tools@latest` internally, and firebase-tools@16
+      # (released mid-Dec 2026) requires Node >= 22 — on our Node 20 job it
+      # crashed with exit 1 before uploading anything, failing every deploy
+      # since 42b29ec (2026-12-24). Pinning tools@14 matches the rules-deploy
+      # step above (proven on Node 20) and cannot drift again.
+      # NOTE: serving may still return HTTP 509 while the Spark plan's
+      # bandwidth quota is exhausted — deploys keep content fresh so the
+      # site recovers the moment quota resets (or the plan upgrades to Blaze).
+      # ------------------------------------------------------------------
+      - name: Deploy to Firebase Hosting (live)
+        run: npx --yes firebase-tools@14 deploy --only hosting --project shadowtalk-ai-7a513
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
       # ------------------------------------------------------------------
       # IndexNow — instant indexing for Bing, Seznam, Yandex and Brave.
       # Bing's index feeds ChatGPT Search and Copilot citations, so pinging
