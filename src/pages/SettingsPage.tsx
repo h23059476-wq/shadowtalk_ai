@@ -12,7 +12,6 @@ import {
   Link2,
   User,
   LayoutGrid,
-  TrendingUp,
   WifiOff,
   Plug,
 } from "lucide-react";
@@ -35,7 +34,7 @@ import type { SettingsSectionId } from "@/lib/settingsTypes";
 
 const SECTIONS: readonly SettingsNavSection[] = [
   { id: "home", label: "Overview", icon: LayoutGrid, desc: "Quick access to all areas" },
-  { id: "general", label: "General", icon: Settings, desc: "Theme, language, compact mode" },
+  { id: "general", label: "General", icon: Settings, desc: "Theme & appearance" },
   { id: "personalization", label: "Personalization", icon: Sparkles, desc: "Instructions & tone" },
   { id: "chat", label: "Chat behavior", icon: MessageSquare, desc: "Sending, timestamps, routing" },
   { id: "models", label: "Models & AI", icon: Bot, desc: "Provider, sovereign" },
@@ -49,7 +48,6 @@ const SECTIONS: readonly SettingsNavSection[] = [
   // NOT a separate dashboard).
   { id: "localtools", label: "Local Tools", icon: Plug, desc: "MCP bridge pairing & approvals" },
   { id: "data", label: "Data controls", icon: Database, desc: "Learning & privacy" },
-  { id: "growth", label: "Growth Engine", icon: TrendingUp, desc: "Strategy & Scale AI" },
   { id: "connections", label: "Connections", icon: Link2, desc: "API keys & integrations" },
   { id: "account", label: "Account", icon: User, desc: "Profile, billing, security" },
 ];
@@ -266,7 +264,7 @@ export default function SettingsPage() {
           search ·{" "}
           <kbd className="font-mono px-1.5 py-0.5 rounded border border-border/50 bg-muted/30">↑↓</kbd>{" "}
           sections ·{" "}
-          <kbd className="font-mono px-1.5 py-0.5 rounded border border-border/50 bg-muted/30">1–8</kbd>{" "}
+          <kbd className="font-mono px-1.5 py-0.5 rounded border border-border/50 bg-muted/30">1–9</kbd>{" "}
           jump
         </p>
       </footer>

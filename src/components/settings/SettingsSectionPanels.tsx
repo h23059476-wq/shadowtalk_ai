@@ -110,11 +110,6 @@ export function SettingsSectionPanels({
         </SettingsStaggerItem>
         <SettingsStaggerItem>
           <AnimatedCard>
-            <SettingsByokCard />
-          </AnimatedCard>
-        </SettingsStaggerItem>
-        <SettingsStaggerItem>
-          <AnimatedCard>
             <CustomInstructionsProfileCard />
           </AnimatedCard>
         </SettingsStaggerItem>
@@ -254,8 +249,32 @@ export function SettingsSectionPanels({
     );
   }
 
+  // Connections — the nav entry previously fell through to the Account panel
+  // (no explicit branch), so clicking "Connections: API keys & integrations"
+  // rendered account rows instead. The BYOK card ("Your own API key" + the
+  // Hugging Face account link) IS the connections surface — it lives here now
+  // instead of being duplicated under Personalization.
+  if (section === "connections") {
+    return (
+      <SettingsStagger className="space-y-6">
+        <SettingsSectionHeader
+          icon={Link2}
+          title="Connections"
+          description="API keys & account integrations — keys are stored on this device only"
+        />
+        <SettingsStaggerItem>
+          <AnimatedCard>
+            <SettingsByokCard />
+          </AnimatedCard>
+        </SettingsStaggerItem>
+      </SettingsStagger>
+    );
+  }
 
 
+
+  // Fall-through = "account" only: every other section id in SECTIONS has an
+  // explicit branch above (growth was removed — it never had a panel).
   return (
     <SettingsStagger className="space-y-6">
       <SettingsSectionHeader

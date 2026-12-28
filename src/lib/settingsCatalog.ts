@@ -14,6 +14,7 @@ export const SETTINGS_CATALOG: SettingsCatalogEntry[] = [
   { id: "sovereign", section: "models", label: "ShadowTalk model", description: "Sovereign on-device learning", keywords: ["training", "weights"] },
   { id: "desktop", section: "models", label: "Desktop app", description: "Install native client", keywords: ["electron", "capacitor"] },
   { id: "learning", section: "data", label: "Adaptive learning", description: "On-device behavior learning", keywords: ["auto improve", "consent"] },
+  { id: "connections", section: "connections", label: "Connections", description: "API keys & integrations", keywords: ["byok", "api key", "providers", "hugging face", "keys"] },
 ];
 
 export function filterSettingsCatalog(query: string): SettingsCatalogEntry[] {

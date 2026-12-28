@@ -1,30 +1,25 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Settings, Globe, Palette, Monitor, Moon, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
+import { Badge } from "@/components/ui/badge";
+import { Settings, Palette, Moon } from "lucide-react";
 import { DesktopAppSettings } from "@/components/desktop/DesktopAppSettings";
 import { AutoImproveInsights } from "@/components/autoImprove/AutoImproveInsights";
 import { isLearningEnabled, setLearningEnabled } from "@/lib/autoImprove/learningConsent";
-import {
-  getUiCompactMode,
-  setUiCompactMode,
-  getUiLanguage,
-  setUiLanguage,
-} from "@/lib/profilePreferences";
 
 import { SettingsStagger } from "@/components/settings/SettingsStagger";
 
+/**
+ * Profile → Preferences.
+ *
+ * The "Compact Mode" toggle and the "Language & Region" card were removed:
+ * neither had any effect on the app (getUiCompactMode/getUiLanguage are only
+ * ever written, never read — ShadowTalk ships English-only and no compact
+ * stylesheet consumer exists). The theme dropdown had a single option behind
+ * a forcedTheme="dark" ThemeProvider — replaced with a static status row.
+ */
 export const PreferencesTab = () => {
-  const { theme, setTheme } = useTheme();
-  const [compactMode, setCompactMode] = useState(() => getUiCompactMode());
-  const [language, setLanguage] = useState(() => getUiLanguage());
   const [learningEnabled, setLearningEnabledState] = useState(isLearningEnabled());
-
-  useEffect(() => {
-    setUiCompactMode(compactMode);
-  }, [compactMode]);
 
   return (
     <SettingsStagger className="space-y-6">
@@ -54,7 +49,7 @@ export const PreferencesTab = () => {
         </CardContent>
       </Card>
 
-      {/* Appearance */}
+      {/* Appearance — theme is forced dark app-wide; status row, not a fake selector */}
       <Card className="card-glass border-border/50">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -62,89 +57,23 @@ export const PreferencesTab = () => {
           </CardTitle>
           <CardDescription>Customize how the app looks and feels</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent>
           <div className="flex items-center justify-between p-4 rounded-xl hover:bg-muted/30 transition-colors">
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg bg-primary/10">
-                {theme === "dark" ? <Moon className="h-4 w-4 text-primary" /> : <Sun className="h-4 w-4 text-primary" />}
+                <Moon className="h-4 w-4 text-primary" />
               </div>
               <div>
                 <p className="font-medium text-sm">Theme</p>
                 <p className="text-xs text-muted-foreground">ShadowTalk uses the sovereign dark brand theme</p>
               </div>
             </div>
-            <Select
-              value="dark"
-              onValueChange={() => setTheme("dark")}
+            <Badge
+              variant="outline"
+              className="border-primary/40 bg-primary/15 text-primary"
             >
-              <SelectTrigger className="w-28 bg-muted/30">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="dark">ShadowTalk Dark</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex items-center justify-between p-4 rounded-xl hover:bg-muted/30 transition-colors">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/10">
-                <Monitor className="h-4 w-4 text-primary" />
-              </div>
-              <div>
-                <p className="font-medium text-sm">Compact Mode</p>
-                <p className="text-xs text-muted-foreground">Reduce spacing for more content density</p>
-              </div>
-            </div>
-            <Switch
-              checked={compactMode}
-              onCheckedChange={(v) => {
-                setCompactMode(v);
-                setUiCompactMode(v);
-              }}
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Language & Region */}
-      <Card className="card-glass border-border/50">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Globe className="h-5 w-5 text-primary" /> Language & Region
-          </CardTitle>
-          <CardDescription>Set your preferred language and regional settings</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-between p-4 rounded-xl hover:bg-muted/30 transition-colors">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/10">
-                <Globe className="h-4 w-4 text-primary" />
-              </div>
-              <div>
-                <p className="font-medium text-sm">Language</p>
-                <p className="text-xs text-muted-foreground">Select your preferred language</p>
-              </div>
-            </div>
-            <Select
-              value={language}
-              onValueChange={(code) => {
-                setLanguage(code);
-                setUiLanguage(code);
-              }}
-            >
-              <SelectTrigger className="w-32 bg-muted/30">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="en">English</SelectItem>
-                <SelectItem value="es">Español</SelectItem>
-                <SelectItem value="fr">Français</SelectItem>
-                <SelectItem value="de">Deutsch</SelectItem>
-                <SelectItem value="ar">العربية</SelectItem>
-                <SelectItem value="zh">中文</SelectItem>
-              </SelectContent>
-            </Select>
+              ShadowTalk Dark
+            </Badge>
           </div>
         </CardContent>
       </Card>

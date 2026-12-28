@@ -1,22 +1,6 @@
-import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Globe, Monitor, Moon, Palette, Settings } from "lucide-react";
-import { useTheme } from "next-themes";
-import {
-  getUiCompactMode,
-  getUiLanguage,
-  setUiCompactMode,
-  setUiLanguage,
-} from "@/lib/profilePreferences";
+import { Badge } from "@/components/ui/badge";
+import { Moon, Palette, Settings } from "lucide-react";
 import { SettingsSectionHeader } from "@/components/settings/SettingsSectionHeader";
 import { SettingsStagger, SettingsStaggerItem } from "@/components/settings/SettingsStagger";
 import { SettingsShellCard } from "@/components/settings/SettingsShellCard";
@@ -43,99 +27,55 @@ function SettingRow({
   );
 }
 
+/**
+ * General — appearance only.
+ *
+ * The previous "Display language" selector (6 languages) and "Compact mode"
+ * toggle were removed: neither had any effect. `getUiLanguage` had no
+ * consumer at all (ShadowTalk is English-only — there is no i18n layer), and
+ * `getUiCompactMode` was written by this card and the profile Preferences
+ * tab but never read by any layout code, so both controls silently did
+ * nothing. The theme dropdown had a single option behind a
+ * `forcedTheme="dark"` ThemeProvider — replaced with a static status row so
+ * every control that REMAINS on this page actually does something.
+ */
 export function SettingsGeneralSection() {
-  const { setTheme } = useTheme();
-  const [compactMode, setCompactMode] = useState(() => getUiCompactMode());
-  const [language, setLanguage] = useState(() => getUiLanguage());
-
-  useEffect(() => {
-    setUiCompactMode(compactMode);
-  }, [compactMode]);
-
   return (
     <SettingsStagger className="space-y-6">
       <SettingsSectionHeader
         icon={Settings}
         title="General"
-        description="Appearance and interface — theme, language, and feedback"
+        description="Appearance — the sovereign dark theme, always on"
       />
 
       <SettingsStaggerItem>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <SettingsShellCard
-            title="ShadowTalk Dark"
-            description="Sovereign neural theme optimized for long sessions"
-            icon={Palette}
-            highlight
-            className="md:row-span-2"
-            contentClassName="space-y-4"
+        <SettingsShellCard
+          title="ShadowTalk Dark"
+          description="Sovereign neural theme optimized for long sessions"
+          icon={Palette}
+          highlight
+          contentClassName="space-y-4"
+        >
+          <div
+            className={cn(
+              "relative h-28 rounded-xl overflow-hidden border border-primary/30",
+              "bg-gradient-to-br from-primary/30 via-background to-secondary/20",
+            )}
           >
-            <div
-              className={cn(
-                "relative h-28 rounded-xl overflow-hidden border border-primary/30",
-                "bg-gradient-to-br from-primary/30 via-background to-secondary/20",
-              )}
-            >
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,hsl(var(--primary)/0.4),transparent_50%)]" />
-              <Moon className="absolute bottom-3 right-3 h-8 w-8 text-primary/80" />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,hsl(var(--primary)/0.4),transparent_50%)]" />
+            <Moon className="absolute bottom-3 right-3 h-8 w-8 text-primary/80" />
+          </div>
+          <SettingRow className="flex items-center justify-between gap-3 rounded-xl p-3 -mx-1">
+            <div className="flex items-center gap-2">
+              <Moon className="h-4 w-4 text-primary" />
+              <span className="text-sm font-medium">Active theme</span>
             </div>
-            <SettingRow className="flex items-center justify-between gap-3 rounded-xl p-3 -mx-1">
-              <div className="flex items-center gap-2">
-                <Moon className="h-4 w-4 text-primary" />
-                <span className="text-sm font-medium">Active theme</span>
-              </div>
-              <Select value="dark" onValueChange={() => setTheme("dark")}>
-                <SelectTrigger className="w-36 bg-muted/30 border-border/50">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="dark">ShadowTalk Dark</SelectItem>
-                </SelectContent>
-              </Select>
-            </SettingRow>
-          </SettingsShellCard>
-
-          <SettingsShellCard title="Compact mode" description="Tighter spacing" icon={Monitor}>
-            <SettingRow className="flex items-center justify-between p-3 rounded-xl">
-              <p className="text-sm">Enable compact UI</p>
-              <Switch
-                checked={compactMode}
-                onCheckedChange={(v) => {
-                  setCompactMode(v);
-                  setUiCompactMode(v);
-                }}
-              />
-            </SettingRow>
-          </SettingsShellCard>
-        </div>
-      </SettingsStaggerItem>
-
-      <SettingsStaggerItem>
-        <SettingsShellCard title="Language" description="Display language (stored on device)" icon={Globe}>
-          <SettingRow className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl">
-            <div>
-              <Label>Display language</Label>
-              <p className="text-xs text-muted-foreground mt-0.5">Applies to UI labels</p>
-            </div>
-            <Select
-              value={language}
-              onValueChange={(code) => {
-                setLanguage(code);
-                setUiLanguage(code);
-              }}
+            <Badge
+              variant="outline"
+              className="border-primary/40 bg-primary/15 text-primary"
             >
-              <SelectTrigger className="w-full sm:w-36 bg-muted/30 border-border/50">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="en">English</SelectItem>
-                <SelectItem value="es">Español</SelectItem>
-                <SelectItem value="fr">Français</SelectItem>
-                <SelectItem value="de">Deutsch</SelectItem>
-                <SelectItem value="ar">العربية</SelectItem>
-                <SelectItem value="zh">中文</SelectItem>
-              </SelectContent>
-            </Select>
+              ShadowTalk Dark
+            </Badge>
           </SettingRow>
         </SettingsShellCard>
       </SettingsStaggerItem>
