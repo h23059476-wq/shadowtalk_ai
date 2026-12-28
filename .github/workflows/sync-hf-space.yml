@@ -1,0 +1,62 @@
+# Sync the hf-space/ package to its Hugging Face Space.
+#
+# Runs only when the Space package changes. Stays GREEN (skipped) until a
+# repo secret HF_TOKEN with write access to the target Space is added; the
+# target Space id can be overridden with the repo variable HF_SPACE_ID
+# (default: shadowtalkai/shadow-core-api).
+#
+# The Space is Docker SDK (hf-space/Dockerfile) and serves Shadow-Core-1.7B
+# behind an OpenAI-compatible API via llama.cpp llama-server.
+name: Sync HF Space
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "hf-space/**"
+      - ".github/workflows/sync-hf-space.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve gate
+        id: gate
+        run: |
+          if [ -z "${{ secrets.HF_TOKEN }}" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install huggingface_hub
+        if: steps.gate.outputs.run == 'true'
+        run: pip install --quiet -U huggingface_hub
+
+      - name: Create (if needed) and upload the Space
+        if: steps.gate.outputs.run == 'true'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_ID: ${{ vars.HF_SPACE_ID }}
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          repo_id = os.environ.get("HF_SPACE_ID") or "shadowtalkai/shadow-core-api"
+
+          api.create_repo(repo_id, repo_type="space", space_sdk="docker", exist_ok=True)
+          api.upload_folder(
+              folder_path="hf-space",
+              repo_id=repo_id,
+              repo_type="space",
+              commit_message="sync: Space package from GitHub",
+          )
+          print(f"synced hf-space/ -> {repo_id}")
+          PY
