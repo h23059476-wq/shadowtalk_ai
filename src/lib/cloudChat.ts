@@ -294,6 +294,97 @@ export function fitMessagesToLocal(
   return [...sysOut, ...kept];
 }
 
+// ── Local turn assembly (KV-cache-friendly) ──────────────────────────────
+
+/**
+ * Sliding-window cap for the on-device path, in TURNS (one user turn + its
+ * assistant reply = 2 messages). The token-budget fitter below already drops
+ * oldest-first, but on a long conversation of SHORT messages the budget
+ * never binds — while every extra turn still costs prefill time on the
+ * on-device model. 8 turns keeps the prefill bounded without hurting
+ * everyday-chat continuity.
+ */
+export const LOCAL_MAX_TURNS = 8;
+export const LOCAL_MAX_MESSAGES = LOCAL_MAX_TURNS * 2;
+
+export interface LocalTurnOptions {
+  /**
+   * The single, turn-INVARIANT system prompt for the on-device run (persona
+   * + format rules — no date, no memory). Byte-for-byte stability here is
+   * what lets llama.cpp's prompt cache (`cache_prompt: true`) reuse the
+   * entire system + history prefix across turns.
+   */
+  staticSystem: string;
+  /**
+   * Turn-scoped context (current date, user memory, retrieved document
+   * snippets). Injected as a prefix on the NEWEST user turn instead of a
+   * system message, so a memory update or a fresh retrieval never busts the
+   * cached prompt prefix.
+   */
+  dynamicContext?: string;
+}
+
+/**
+ * Assemble the on-device payload for one chat turn:
+ *   1. ALL system-role messages are removed (their dynamic content — date,
+ *      memory, RAG — arrives via `opts.dynamicContext`; their static content
+ *      is supplied once through `opts.staticSystem`).
+ *   2. The conversation gets a hard sliding window of the newest
+ *      `LOCAL_MAX_MESSAGES` messages.
+ *   3. The dynamic context is prepended to the newest user turn (kept when
+ *      the turn alone exceeds the window — it must never be dropped).
+ *
+ * Output still goes through `fitMessagesToLocal` at the call site for the
+ * char-budget fit and image stripping — the two compose:
+ * `fitMessagesToLocal(prepareLocalMessages(cloudMessages, {...}))`.
+ */
+export function prepareLocalMessages(
+  messages: CloudChatMessage[],
+  opts: LocalTurnOptions,
+): CloudChatMessage[] {
+  const convo = messages.filter((m) => m.role !== "system");
+  const windowed =
+    convo.length > LOCAL_MAX_MESSAGES ? convo.slice(convo.length - LOCAL_MAX_MESSAGES) : convo;
+
+  // Every system message left in the payload (memory, RAG, doc/twin
+  // directives, compaction summaries — the caller supplies the replacement
+  // system separately) keeps its content by MOVING into the user-turn
+  // context, in payload order, after the caller's dynamic context.
+  const systemBlocks = messages
+    .filter((m) => m.role === "system")
+    .map((m) => textOf(m.content).trim())
+    .filter(Boolean);
+
+  const prepared: CloudChatMessage[] = [{ role: "system", content: opts.staticSystem }];
+  const context = [opts.dynamicContext?.trim(), ...systemBlocks].filter(Boolean).join("\n\n");
+  if (context) {
+    const last = windowed[windowed.length - 1];
+    if (last && last.role === "user") {
+      // Older history first, then the newest user turn — with the turn-scoped
+      // context prefixed onto it — so the newest user message stays LAST.
+      prepared.push(...windowed.slice(0, -1));
+      if (typeof last.content === "string") {
+        prepared.push({ role: "user", content: `${context}\n\n${last.content}` });
+      } else {
+        // Rich-content turn (image parts): prepend the context as its own
+        // text part; fitMessagesToLocal strips images for the on-device run.
+        prepared.push({
+          role: "user",
+          content: [{ type: "text", text: context }, ...last.content],
+        });
+      }
+    } else {
+      // No user turn to attach to (or the newest turn is an assistant reply):
+      // append the context as its own user turn at the very end.
+      prepared.push(...windowed);
+      prepared.push({ role: "user", content: context });
+    }
+  } else {
+    prepared.push(...windowed);
+  }
+  return prepared;
+}
+
 /**
  * Stream a chat reply through the provider selected during account onboarding.
  *

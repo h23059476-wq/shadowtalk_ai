@@ -28,7 +28,7 @@ describe("chat reliability source contracts", () => {
     expect(src).toContain("if (titleToSave !== null)");
   });
 
-  it("mid-stream failures with partial output are marked and never persisted", () => {
+  it("mid-stream failures with partial output are marked, then persisted WITH the marker", () => {
     const src = read("src/pages/ChatbotPage.tsx");
     const start = src.indexOf("if (cloudError && streamedContent) {");
     expect(start).toBeGreaterThan(-1);
@@ -37,6 +37,13 @@ describe("chat reliability source contracts", () => {
     const branch = src.slice(start, end);
     expect(branch).toContain("Response interrupted");
     expect(branch).toContain("Response incomplete");
+    // Opt-1: the partial reply IS committed, but only AFTER the visible
+    // interruption marker was appended to the content — it must never be
+    // saved as if the stream had completed cleanly.
+    const markerAt = branch.indexOf("Response interrupted");
+    const commitAt = branch.indexOf("commitAssistantMessage(assistantContent");
+    expect(markerAt).toBeGreaterThan(-1);
+    expect(commitAt).toBeGreaterThan(markerAt);
     expect(branch).not.toContain("saveMessage(");
   });
 
@@ -44,7 +51,9 @@ describe("chat reliability source contracts", () => {
     const src = read("src/pages/ChatbotPage.tsx");
     const cleanBranch = src.indexOf("if (streamedContent) {\n        pushAssistant(streamedContent);\n      }");
     expect(cleanBranch).toBeGreaterThan(-1);
-    const saveCall = src.indexOf('void saveMessage(assistantContent, "assistant"', cleanBranch);
+    // Opt-1: the single vault commit for the clean cloud path is
+    // commitAssistantMessage (the safety-flush row, if any, updates in place).
+    const saveCall = src.indexOf("void commitAssistantMessage(assistantContent, conversationId", cleanBranch);
     const errorBranch = src.indexOf("if (cloudError && streamedContent) {");
     expect(saveCall).toBeGreaterThan(cleanBranch);
     expect(errorBranch).toBeLessThan(cleanBranch);

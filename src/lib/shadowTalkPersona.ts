@@ -114,24 +114,50 @@ ShadowTalk AI is an agentic AI workspace — not just a chatbot. It combines mul
 }
 
 /**
- * The full system prompt for the main chatbot.
+ * Structural split of the chat system prompt:
+ *   - turn-INVARIANT blocks (persona, personality line, format rules, visual
+ *     contract) — byte-for-byte identical across the turns of a conversation;
+ *   - turn-SCOPED blocks (the `Current date` line, the memory context) — the
+ *     only parts that legitimately change from one message to the next.
  *
- * Combines the persona block with the personality and current date.
+ * Why the split exists: the on-device wllama engine runs with
+ * `cache_prompt: true`, and llama.cpp reuses the KV cache for the longest
+ * byte-identical PROMPT PREFIX. Keeping date + memory OUT of the system
+ * block (they move into the user turn for local mode — see
+ * `prepareLocalMessages`) makes the whole system + history prefix stable, so
+ * turn N+1 re-processes only the new user tokens instead of re-prefilling
+ * the prompt. The BYOK cloud path is unchanged: `buildChatSystemPrompt`
+ * reassembles exactly the same bytes it always produced.
  */
-export function buildChatSystemPrompt(opts: {
+export interface ChatSystemPromptParts {
+  /** Persona + personality line (pre-date segment). */
+  head: string;
+  /** `Current date: …` line — turn-scoped. */
+  dateLine: string;
+  /** Response-format rules + the visual contract (post-date segment). */
+  tail: string;
+  /** `"\n\n## User context\n…"` memory section — empty string when none. */
+  memoryBlock: string;
+}
+
+export function buildChatSystemPromptParts(opts: {
   personality?: string;
   businessMemory?: string;
   currentDate?: string;
-}): string {
+}): ChatSystemPromptParts {
   const { personality, businessMemory, currentDate } = opts;
   const date = currentDate || new Date().toISOString().split("T")[0];
 
-  const parts: string[] = [
+  const head = [
     buildShadowTalkPersonaBlock(),
     "",
     `## Personality`,
     `Be ${personality || "friendly"} and helpful. Respond conversationally — like a knowledgeable colleague chatting, not like a formal report generator.`,
-    `Current date: ${date}.`,
+  ].join("\n");
+
+  const dateLine = `Current date: ${date}.`;
+
+  const tail = [
     "",
     `## Response format rules (IMPORTANT)`,
     `- Do NOT generate formal documents, reports, whitepapers, or publication-grade output unless the user EXPLICITLY asks you to "write", "create", "draft", or "generate" a document.`,
@@ -140,11 +166,29 @@ export function buildChatSystemPrompt(opts: {
     `- Keep answers direct and natural. Match the user's tone — if they ask a quick question, give a quick answer.`,
     ``,
     SHADOW_VISUAL_PROMPT,
-  ];
+  ].join("\n");
 
-  if (businessMemory) {
-    parts.push("", `## User context`, businessMemory.slice(0, 1200));
-  }
+  const memoryBlock = businessMemory
+    ? ["", `## User context`, businessMemory.slice(0, 1200)].join("\n")
+    : "";
 
-  return parts.join("\n");
+  return { head, dateLine, tail, memoryBlock };
+}
+
+/**
+ * The full system prompt for the main chatbot.
+ *
+ * Byte-identical reassembly of the pre-split prompt: date line sits between
+ * the Personality block and the format rules; memory (when present) is the
+ * trailing section.
+ */
+export function buildChatSystemPrompt(opts: {
+  personality?: string;
+  businessMemory?: string;
+  currentDate?: string;
+}): string {
+  const { head, dateLine, tail, memoryBlock } = buildChatSystemPromptParts(opts);
+  const segments = [head, dateLine, tail];
+  if (memoryBlock) segments.push(memoryBlock);
+  return segments.join("\n");
 }

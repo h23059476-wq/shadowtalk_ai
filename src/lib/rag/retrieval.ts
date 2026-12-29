@@ -31,9 +31,15 @@ import { cosineSimilarity, type EmbeddingProvider } from "@/lib/rag/embeddings";
  * means "how much of your question this passage actually addresses".
  */
 export const LOCAL_HASH_THRESHOLD = 0.4;
-export const DEFAULT_TOP_K = 5;
-/** Character budget for injected retrieval context (~1K tokens). */
-export const DEFAULT_MAX_CHARS = 4_000;
+/** Compact top-K: 4 passages is the sweet spot between coverage and prefill cost. */
+export const DEFAULT_TOP_K = 4;
+/**
+ * Character budget for injected retrieval context (~700 tokens).
+ * Kept tight so RAG turns stay fast on the on-device model too — the
+ * injected block lands in the newest user turn (see prepareLocalMessages),
+ * and every token here is re-prefilled on that turn.
+ */
+export const DEFAULT_MAX_CHARS = 2_800;
 
 const STOPWORDS = new Set([
   "the", "a", "an", "is", "are", "was", "were", "be", "been", "am", "do", "does",

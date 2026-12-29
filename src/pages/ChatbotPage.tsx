@@ -42,9 +42,10 @@ import { inferDocumentTypeFromMessage } from "@/lib/kimiDocumentGeneration";
 
 
 
-import { streamCloudChat, isCloudChatConfigured, shouldEscalateToCloud, fitMessagesToLocal, type CloudChatMessage, type CloudChatResult } from "@/lib/cloudChat";
+import { streamCloudChat, isCloudChatConfigured, shouldEscalateToCloud, fitMessagesToLocal, prepareLocalMessages, type CloudChatMessage, type CloudChatResult } from "@/lib/cloudChat";
 import { SHADOW_CORE_MODEL_ID, type ShadowCoreChatMessage } from "@/ai/shadowCoreModel";
-import { buildChatSystemPrompt } from "@/lib/shadowTalkPersona";
+import { buildChatSystemPrompt, buildChatSystemPromptParts } from "@/lib/shadowTalkPersona";
+import { logTtftMs, logVaultCommitMs, perfNow } from "@/lib/perf/localPerf";
 import { loadAiAccessMode, saveAiAccessMode, getPreferLocal } from "@/lib/aiAccessMode";
 
 import { ChatEmptyState } from "@/components/chat/ChatEmptyState";
@@ -1078,6 +1079,23 @@ const ChatbotPage = () => {
     return localId;
   };
 
+  // === Opt-1 (PWA perf): in-memory streaming buffer + one vault commit ===
+  // The streamed reply accumulates in `assistantContent` (plain memory — the
+  // active decrypted conversation stays in memory while open) and is
+  // encrypted + persisted ONCE when the turn completes. The streaming loop
+  // never touches IndexedDB. `partialSaveRef` carries that buffer across the
+  // flush paths: a tab hidden/closed MID-STREAM triggers the safety flush
+  // (see the visibilitychange/pagehide effect below) which inserts a partial
+  // row; the final commit then UPDATES that row instead of inserting a
+  // second one — exactly one row per assistant turn.
+  const partialSaveRef = useRef<{
+    conversationId: string;
+    getContent: () => string;
+    modelUsed?: string;
+    rowId: string | null;
+    flushed: boolean;
+  } | null>(null);
+
   const resolveConversationId = async (): Promise<string> => {
     if (currentConversationId) return currentConversationId;
     const hasRealUser = user && !isAnonymous;
@@ -1105,6 +1123,7 @@ const ChatbotPage = () => {
     // Skip saving for guest conversations (no user account)
     if (isGuestConversationId(conversationId)) return null;
 
+    const vaultStart = perfNow();
     try {
       const contentToSave = await chatPrivate.wrapForStorage(content);
       // Strict encrypt-or-null: while private mode is engaged, a failed
@@ -1138,6 +1157,10 @@ const ChatbotPage = () => {
         console.error("[chat] message insert FAILED:", insertError?.message || insertError);
         if (isPermissionDeniedError(insertError)) setPersistenceBlocked(true);
       }
+
+      // Opt-7 dev-only vault-commit timing — encrypt + persistence write.
+      // Console only, never networked.
+      logVaultCommitMs(perfNow() - vaultStart, contentToSave !== content, role);
       
       // Title the conversation from the first user message. The previous
       // guard (messages.length <= 1) was never true after the welcome
@@ -1165,6 +1188,96 @@ const ChatbotPage = () => {
       return null;
     }
   };
+
+  /**
+   * Opt-1: update the row the safety flush already inserted (tab hidden or
+   * closed mid-stream). Same encrypt-or-null gate as saveMessage — a failed
+   * encryption in private mode must NEVER persist plaintext.
+   */
+  const updateSavedMessageRow = async (
+    rowId: string,
+    content: string,
+    metadata: ChatMessageMetadata | null,
+  ) => {
+    try {
+      const contentToSave = await chatPrivate.wrapForStorage(content);
+      if (contentToSave === null) {
+        console.warn("[chat] private-mode encryption failed — partial row left as-is");
+        return;
+      }
+      const metadataToSave = await encodeMessageMetadata(metadata, (plain) =>
+        chatPrivate.wrapForStorage(plain),
+      );
+      await backend.from("messages").update({
+        content: contentToSave,
+        ...(metadataToSave ? { metadata: metadataToSave } : {}),
+      }).eq("id", rowId);
+    } catch (err: any) {
+      console.warn("[chat] partial-row update failed:", err?.message || err);
+    }
+  };
+
+  /**
+   * Opt-1: the single vault commit for an assistant turn. The streamed reply
+   * lived in the in-memory buffer (`partialSaveRef`) while generating; this
+   * runs ONCE after generation completes. When the visibilitychange/pagehide
+   * safety flush already inserted a partial row, that row is UPDATED with
+   * the final content + metadata — never a duplicate row.
+   */
+  const commitAssistantMessage = async (
+    content: string,
+    conversationId: string,
+    metadata?: ChatMessageMetadata | null,
+  ) => {
+    if (!content) return;
+    const pending = partialSaveRef.current;
+    partialSaveRef.current = null;
+    if (pending && pending.rowId && pending.conversationId === conversationId) {
+      await updateSavedMessageRow(pending.rowId, content, metadata ?? null);
+      return;
+    }
+    await saveMessage(content, "assistant", conversationId, metadata);
+  };
+
+  // Latest-handle ref for the safety flush: visibilitychange/pagehide fire
+  // with the FIRST render's closures, so route them through the current
+  // one (same pattern as sendLatestRef below).
+  const saveMessageLatestRef = useRef(saveMessage);
+  useEffect(() => {
+    saveMessageLatestRef.current = saveMessage;
+  });
+
+  // Opt-1 safety flush: a tab backgrounded (mobile lock, app switch) or
+  // closed MID-STREAM must not silently lose the partial reply — it was
+  // never persisted while streaming (by design). One-shot per turn: the row
+  // id lands back in partialSaveRef so the final commit updates it.
+  useEffect(() => {
+    const flushPartialAssistant = () => {
+      const pending = partialSaveRef.current;
+      if (!pending || pending.flushed) return;
+      const content = pending.getContent().trim();
+      if (!content) return;
+      pending.flushed = true;
+      void saveMessageLatestRef
+        .current(content, "assistant", pending.conversationId, buildMessageMetadata({
+          source: "local",
+          ...(pending.modelUsed ? { modelUsed: pending.modelUsed } : {}),
+        }))
+        .then((row) => {
+          if (row?.id) pending.rowId = row.id;
+        })
+        .catch(() => {});
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flushPartialAssistant();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", flushPartialAssistant);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", flushPartialAssistant);
+    };
+  }, []);
 
   /** Engage private mode for the current (or newly ensured) conversation. */
   const startPrivateModeForCurrentConversation = async () => {
@@ -1423,6 +1536,12 @@ const ChatbotPage = () => {
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
+      // Opt-1: fresh in-memory streaming buffer per turn. TTFT baseline
+      // (send → first visible token) starts here, before any warm-up/RAG
+      // work — it measures what the user actually experiences.
+      partialSaveRef.current = null;
+      const perfSendAt = perfNow();
+
       let augmented = chatMessages;
       const lastUserMsg = [...chatMessages].reverse().find((m) => m.role === "user");
       const lastUser =
@@ -1557,6 +1676,11 @@ Structure and Content Guidelines:
 
       const aiMessageId = (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); }));
       let assistantContent = "";
+
+      // Opt-1: the streamed reply accumulates here in memory; the vault
+      // commit happens once at the end (commitAssistantMessage), with the
+      // visibilitychange/pagehide flush as the crash/closing safety net.
+      partialSaveRef.current = { conversationId, getContent: () => assistantContent, rowId: null, flushed: false };
 
       // SPEED: coalesce setMessages calls to one per frame so streaming
       // doesn't trigger a full React reconcile on every SSE chunk.
@@ -1714,6 +1838,42 @@ Structure and Content Guidelines:
         console.info("[chat] prefer-local: task exceeds on-device scope — cloud tier or fitted local fallback");
       }
       if (preferLocal && !shouldEscalateToCloud(cloudMessages)) {
+        // Opt-4 (PWA perf): KV-cache-friendly local payload.
+        //  - ONE static system prompt (persona + format rules + mode) that is
+        //    byte-identical every turn — with `cache_prompt: true` llama.cpp
+        //    reuses the whole system + history prefix across turns.
+        //  - Turn-scoped context (date, memory, RAG snippets, doc/twin
+        //    directives) moves into the NEWEST USER TURN: the date + memory
+        //    block come from the prompt-parts split below, and every system
+        //    message still present in trimmedRouterMessages (RAG block,
+        //    per-user memory, doc/twin directives, compaction summaries) is
+        //    re-attached to the user turn by prepareLocalMessages — so a
+        //    memory update or a fresh retrieval never busts the prefix.
+        //  - prepareLocalMessages also applies the 8-turn sliding window;
+        //    fitMessagesToLocal afterwards caps the char budget.
+        const promptParts = buildChatSystemPromptParts({ personality, businessMemory });
+        const localModePrompt = getModePrompt(chatMode);
+        const localStaticSystem = `${promptParts.head}\n${promptParts.tail}${localModePrompt ? `\n\n${localModePrompt}` : ""}`;
+        const localDynamic = [
+          promptParts.dateLine,
+          promptParts.memoryBlock.trimStart(),
+        ].filter(Boolean).join("\n\n");
+        const localTurnMessages = prepareLocalMessages(
+          trimmedRouterMessages as CloudChatMessage[],
+          { staticSystem: localStaticSystem, dynamicContext: localDynamic },
+        );
+        // Deterministic modes sample cold: reasoning and document output
+        // want stability (0.15); everyday chat keeps its creative 0.7.
+        const localTemperature = chatMode === "reasoning" || chatMode === "document" ? 0.15 : 0.7;
+        // Dev-only TTFT — send → first visible token (console only).
+        let ttftLogged = false;
+        const onLocalDelta = (accumulated: string) => {
+          if (!ttftLogged) {
+            ttftLogged = true;
+            logTtftMs(perfNow() - perfSendAt, { model: SHADOW_CORE_MODEL_ID });
+          }
+          pushAssistant(accumulated);
+        };
         const { localInferenceEngine, waitForLocalEngineReady } = await import("@/offline/LocalInferenceEngine");
         const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
 
@@ -1751,10 +1911,11 @@ Structure and Content Guidelines:
           let localResult: CloudChatResult;
           if (scApi.isShadowCoreLoaded()) {
             try {
-              const { content } = await scApi.generateShadowCoreChat(cloudMessages as ShadowCoreChatMessage[], {
+              const { content } = await scApi.generateShadowCoreChat(localTurnMessages as ShadowCoreChatMessage[], {
                 signal: controller.signal,
-                temperature: 0.7,
-                onDelta: (accumulated) => pushAssistant(accumulated),
+                temperature: localTemperature,
+                maxTokens: 1024,
+                onDelta: onLocalDelta,
               });
               localResult = { content, source: "local", modelUsed: SHADOW_CORE_MODEL_ID };
             } catch (error) {
@@ -1766,10 +1927,10 @@ Structure and Content Guidelines:
               };
             }
           } else {
-            localResult = await localInferenceEngine.generate(fitMessagesToLocal(cloudMessages), {
+            localResult = await localInferenceEngine.generate(fitMessagesToLocal(localTurnMessages), {
               signal: controller.signal,
-              temperature: 0.7,
-              onDelta: (accumulated) => pushAssistant(accumulated),
+              temperature: localTemperature,
+              onDelta: onLocalDelta,
             });
           }
 
@@ -1778,10 +1939,10 @@ Structure and Content Guidelines:
           // the Tier-1 HF worker (WASM) when its weights are already cached.
           if (localResult.error && !localResult.content) {
             const { generateHfChatFallback } = await import("@/services/modelManager");
-            const hfFallback = await generateHfChatFallback(fitMessagesToLocal(cloudMessages), {
+            const hfFallback = await generateHfChatFallback(fitMessagesToLocal(localTurnMessages), {
               signal: controller.signal,
-              temperature: 0.7,
-              onDelta: (accumulated) => pushAssistant(accumulated),
+              temperature: localTemperature,
+              onDelta: onLocalDelta,
             });
             if (hfFallback && (hfFallback.content || hfFallback.error)) localResult = hfFallback;
           }
@@ -1795,10 +1956,15 @@ Structure and Content Guidelines:
             // Partial on-device reply (output-cap trim / mid-generation
             // failure): previously the error was silently dropped and the
             // truncated text looked like a complete answer. Mirror the cloud
-            // path — show what arrived, mark it incomplete, never persist
-            // the truncation as if it were the full reply.
+            // path — show what arrived, mark it incomplete, and persist it
+            // MARKED (never as an unmarked complete reply).
             pushAssistant(`${localResult.content}\n\n_[Response interrupted — ${localResult.error}]_`);
             finalizeAssistant();
+            void commitAssistantMessage(
+              `${localResult.content}\n\n_[Response interrupted — ${localResult.error}]_`,
+              conversationId,
+              buildMessageMetadata({ source: "local", modelUsed: localResult.modelUsed }),
+            ).catch(() => {});
             toast({ title: "Response incomplete", description: localResult.error, variant: "destructive" });
           } else if (localResult.content) {
             pushAssistant(localResult.content);
@@ -1817,11 +1983,12 @@ Structure and Content Guidelines:
           // Product bookkeeping (no cloud cost tracking — local is free).
           session.recordModelCall();
           if (localResult.content && user) {
-            void saveMessage(localResult.content, "assistant", conversationId, buildMessageMetadata({
+            void commitAssistantMessage(localResult.content, conversationId, buildMessageMetadata({
               researchData: localResearchBlocks.length ? localResearchBlocks : undefined,
               source: "local",
+              modelUsed: localResult.modelUsed,
             })).catch((e) =>
-              console.warn("[chat] saveMessage(assistant/local) failed", e),
+              console.warn("[chat] commit(assistant/local) failed", e),
             );
           }
           if (localResult.content.trim().length > 0) {
@@ -1847,19 +2014,20 @@ Structure and Content Guidelines:
         // never a surprise multi-hundred-MB download.
         {
           const { generateHfChatFallback } = await import("@/services/modelManager");
-          const hfFallback = await generateHfChatFallback(fitMessagesToLocal(cloudMessages), {
+          const hfFallback = await generateHfChatFallback(fitMessagesToLocal(localTurnMessages), {
             signal: controller.signal,
-            temperature: 0.7,
-            onDelta: (accumulated) => pushAssistant(accumulated),
+            temperature: localTemperature,
+            onDelta: onLocalDelta,
           });
           if (hfFallback && !hfFallback.error && hfFallback.content) {
             pushAssistant(hfFallback.content);
             finalizeAssistant();
             session.recordModelCall();
             if (user) {
-              void saveMessage(hfFallback.content, "assistant", conversationId, buildMessageMetadata({
+              void commitAssistantMessage(hfFallback.content, conversationId, buildMessageMetadata({
                 source: "local",
-              })).catch((e) => console.warn("[chat] saveMessage(assistant/local) failed", e));
+                modelUsed: hfFallback.modelUsed,
+              })).catch((e) => console.warn("[chat] commit(assistant/local) failed", e));
             }
             if (hfFallback.content.trim().length > 0) {
               recordSuccessfulChatSession();
@@ -1928,9 +2096,15 @@ Structure and Content Guidelines:
       }
       if (cloudError && streamedContent) {
         // Mid-stream failure with partial output: show what arrived, mark it
-        // incomplete, and NEVER silently persist a truncated response.
+        // incomplete, and persist it MARKED — never as an unmarked complete
+        // reply (the interruption note is part of the persisted content).
         pushAssistant(`${streamedContent}\n\n_[Response interrupted — ${cloudError}]_`);
         finalizeAssistant();
+        void commitAssistantMessage(assistantContent, conversationId, buildMessageMetadata({
+          source: assistantSource,
+          ...(assistantModelUsed ? { modelUsed: assistantModelUsed } : {}),
+          ...(assistantProvider ? { provider: assistantProvider } : {}),
+        })).catch(() => {});
         toast({ title: "Response incomplete", description: cloudError, variant: "destructive" });
         return assistantContent || undefined;
       }
@@ -2009,9 +2183,11 @@ Structure and Content Guidelines:
       ).catch(() => {});
 
       session.recordModelCall();
-      // SPEED: don't block UI on DB write — fire and forget.
+      // SPEED: don't block UI on DB write — fire and forget. This is the
+      // Opt-1 single vault commit for the cloud path (encrypt + insert once
+      // per turn; the safety flush row, if any, gets updated in place).
       if (assistantContent && user) {
-        void saveMessage(assistantContent, "assistant", conversationId, buildMessageMetadata({
+        void commitAssistantMessage(assistantContent, conversationId, buildMessageMetadata({
           citations: resultCitations,
           researchData: researchBlocks.length ? researchBlocks : undefined,
           source: assistantSource,
