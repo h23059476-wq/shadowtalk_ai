@@ -147,6 +147,10 @@ describe("fatal wasm error self-heal", () => {
     // and succeeds — the user is never stuck failing until page reload.
     await expect(loadShadowCore()).resolves.toBe(true);
     expect(h.instances.length).toBe(instancesBefore + 1);
+    expect(currentInstance().loadModelFromUrl).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ n_gpu_layers: 0, n_parallel: 1, n_ctx: 4096 }),
+    );
     await expect(generateShadowCoreChat([{ role: "user", content: "hi" }])).resolves.toMatchObject({
       content: "",
     });

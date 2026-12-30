@@ -16,21 +16,26 @@ import { shadowTalkDemoChatPlugin } from './server/demoChat.mjs';
  * popup opens but Firebase can never receive the result (popup-blocked →
  * redirect fallback → session loss on browsers that block third-party
  * cookies). The document policy is therefore `same-origin-allow-popups`,
- * EXCEPT on the two WebContainer surfaces (Computer Mode), which need FULL
- * cross-origin isolation (COOP: same-origin + COEP: credentialless) for
- * SharedArrayBuffer.
+ * EXCEPT on routes that require FULL cross-origin isolation (COOP: same-origin
+ * + COEP: credentialless) for SharedArrayBuffer:
+ *   - /computer, /computer-frame.html (WebContainer)
+ *   - /chatbot, /chatbot/* (multi-threaded wllama WASM for Shadow-Core-1.7B)
  *
  * Vite's static `server.headers` / `preview.headers` objects are flat —
  * they cannot scope per path — so this plugin applies the exact same rule
  * as firebase.json hosting.headers on every dev/preview response:
  *   default:                  COOP same-origin-allow-popups (no COEP)
- *   /computer, /computer-frame.html:
+ *   /computer, /computer-frame.html, /chatbot, /chatbot/*:
  *                             COOP same-origin + COEP credentialless
  */
 function applyCrossOriginIsolationHeaders(middlewares: import("vite").Connect["server"]): void {
   middlewares.use((req, res, next) => {
     const path = (req.url || "/").split("?")[0].split("#")[0];
-    const strictIsolation = path === "/computer" || path === "/computer-frame.html";
+    const strictIsolation =
+      path === "/computer" ||
+      path === "/computer-frame.html" ||
+      path === "/chatbot" ||
+      path.startsWith("/chatbot/");
     res.setHeader(
       "Cross-Origin-Opener-Policy",
       strictIsolation ? "same-origin" : "same-origin-allow-popups",

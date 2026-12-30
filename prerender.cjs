@@ -171,15 +171,18 @@ async function runPrerender() {
 
       let html = await page.content();
       
-      let outDir = DIST_DIR;
-      if (route !== '/') {
-        outDir = path.join(DIST_DIR, route.substring(1));
-        if (!fs.existsSync(outDir)) {
-          fs.mkdirSync(outDir, { recursive: true });
-        }
+      // Emit flat HTML files (e.g. dist/ai-chat-for-students.html,
+      // dist/blog/<slug>.html) instead of <route>/index.html so Cloudflare
+      // Pages and Firebase Hosting serve clean non-slash URLs directly without
+      // auto-redirecting /route -> /route/ and looping with 301 strip rules.
+      const outPath =
+        route === '/'
+          ? path.join(DIST_DIR, 'index.html')
+          : path.join(DIST_DIR, `${route.replace(/^\/+|\/+$/g, '')}.html`);
+      const outDir = path.dirname(outPath);
+      if (!fs.existsSync(outDir)) {
+        fs.mkdirSync(outDir, { recursive: true });
       }
-      
-      const outPath = path.join(outDir, 'index.html');
       fs.writeFileSync(outPath, html);
       console.log(`✅ Saved: ${outPath}`);
     } catch (e) {

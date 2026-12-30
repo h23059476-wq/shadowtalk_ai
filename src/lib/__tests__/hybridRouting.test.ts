@@ -118,10 +118,22 @@ describe("shouldEscalateToCloud — heavy-task detection", () => {
     // Regression: the app-generated persona prompt (~8k chars) used to push
     // a plain "hi" over the local context limit → "Message failed" for
     // keyless free users. Greetings must always stay on-device.
-    const hugeSystem: CloudChatMessage = { role: "system", content: "You are ShadowTalk. ".repeat(400) };
+    const hugeSystem: CloudChatMessage = { role: "system", content: "You are ShadowTalk. ".repeat(600) };
     expect(shouldEscalateToCloud([hugeSystem, chat("hi")])).toBe(false);
     expect(shouldEscalateToCloud([hugeSystem, chat("hello there!")])).toBe(false);
     expect(shouldEscalateToCloud([hugeSystem, chat("thanks a lot!!")])).toBe(false);
+  });
+
+  it("keeps ordinary non-greeting questions on-device despite a huge cloud system prompt", () => {
+    // Regression: buildChatSystemPrompt() (~12 KB) exceeded LOCAL_CONTEXT_CHAR_LIMIT (8,000),
+    // so every message not matching TRIVIAL_CHAT_RE (e.g. "hy", "what is 2+2?") escalated
+    // to cloud even while Shadow-Core-1.7B was loaded and ready offline.
+    const hugeSystem: CloudChatMessage = { role: "system", content: "You are ShadowTalk. ".repeat(700) };
+    expect(shouldEscalateToCloud([hugeSystem, chat("hy")])).toBe(false);
+    expect(shouldEscalateToCloud([hugeSystem, chat("what is 2+2?")])).toBe(false);
+    expect(shouldEscalateToCloud([hugeSystem, chat("explain React hooks briefly")])).toBe(false);
+    // An actually oversized user payload still escalates.
+    expect(shouldEscalateToCloud([hugeSystem, chat("x".repeat(8001))])).toBe(true);
   });
 });
 

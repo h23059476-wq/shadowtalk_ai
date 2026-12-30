@@ -13,15 +13,23 @@
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import {
+  SHADOW_CORE_CLIENT_SYSTEM_PROMPT,
+  SHADOW_CORE_CONTEXT_TOKENS,
   SHADOW_CORE_GGUF_BASENAME,
   SHADOW_CORE_GGUF_FILE,
   SHADOW_CORE_HF_REPO,
+  SHADOW_CORE_INLINE_DOCUMENT_RULE,
   SHADOW_CORE_SIZE_MB,
   __setShadowCoreEnvForTests,
+  buildShadowCoreMessages,
   isShadowCoreGgufCacheKey,
+  isShadowCoreLongFormRequest,
   resolveShadowCoreGgufUrl,
   stripThinkArtifacts,
+  type ShadowCoreChatMessage,
 } from "@/ai/shadowCoreModel";
+import { buildChatSystemPrompt } from "@/lib/shadowTalkPersona";
+import { getModePrompt } from "@/components/chat/ModeSelector";
 
 afterEach(() => {
   __setShadowCoreEnvForTests(null);
@@ -125,5 +133,89 @@ describe("stripThinkArtifacts", () => {
 
   it("handles multiple complete think blocks", () => {
     expect(stripThinkArtifacts("<think>a</think><think>b</think>Answer")).toBe("Answer");
+  });
+});
+
+describe("buildShadowCoreMessages — context fitting & cloud-prompt deduplication", () => {
+  it("strips redundant cloud persona/visual sections so 'hi' fits well inside n_ctx 4096", () => {
+    const cloudSystem = `${buildChatSystemPrompt({
+      personality: "friendly",
+      businessMemory: "Acme Corp builds solar drones.",
+      currentDate: "2026-12-28",
+    })}\n\n${getModePrompt("reasoning")}`;
+
+    const built = buildShadowCoreMessages([
+      { role: "system", content: cloudSystem },
+      { role: "user", content: "hi" },
+    ]);
+
+    expect(built[0]).toEqual({ role: "system", content: SHADOW_CORE_CLIENT_SYSTEM_PROMPT });
+    const extraSys = built.filter((m, i) => i > 0 && m.role === "system").map((m) => m.content).join("\n");
+    expect(extraSys).not.toContain("## About ShadowTalk AI (your identity)");
+    expect(extraSys).not.toContain("## Visuals — JSON-to-Engine contract");
+    expect(extraSys).not.toContain("## Response format rules (IMPORTANT)");
+    expect(extraSys).toContain("## Personality");
+    expect(extraSys).toContain("Acme Corp builds solar drones.");
+    expect(extraSys).toContain("Think through this step by step");
+    expect(built.at(-1)).toEqual({ role: "user", content: "hi" });
+
+    // Total characters fit conservatively inside n_ctx (4096) minus maxTokens (1024) and headroom (256).
+    const totalChars = built.reduce((n, m) => n + m.content.length, 0);
+    expect(totalChars).toBeLessThanOrEqual((SHADOW_CORE_CONTEXT_TOKENS - 1024 - 256) * 3.0);
+  });
+
+  it("keeps plain caller system messages intact and does not duplicate the shield", () => {
+    const built = buildShadowCoreMessages([
+      { role: "system", content: SHADOW_CORE_CLIENT_SYSTEM_PROMPT },
+      { role: "system", content: "User prefers replies in Roman Urdu." },
+      { role: "user", content: "hello" },
+    ]);
+
+    expect(built).toEqual([
+      { role: "system", content: SHADOW_CORE_CLIENT_SYSTEM_PROMPT },
+      { role: "system", content: SHADOW_CORE_INLINE_DOCUMENT_RULE },
+      { role: "system", content: "User prefers replies in Roman Urdu." },
+      { role: "user", content: "hello" },
+    ]);
+  });
+
+  it("drops oldest conversation turns first when history exceeds the context budget", () => {
+    const longTurn = (label: string) => `${label} ${"x".repeat(2000)}`;
+    const built = buildShadowCoreMessages([
+      { role: "user", content: longTurn("OLD_1") },
+      { role: "assistant", content: longTurn("OLD_2") },
+      { role: "user", content: longTurn("RECENT_1") },
+      { role: "assistant", content: longTurn("RECENT_2") },
+      { role: "user", content: "LATEST_QUESTION" },
+    ]);
+
+    const totalChars = built.reduce((n, m) => n + m.content.length, 0);
+    expect(totalChars).toBeLessThanOrEqual((SHADOW_CORE_CONTEXT_TOKENS - 1024 - 256) * 3.0);
+    expect(built[0]).toEqual({ role: "system", content: SHADOW_CORE_CLIENT_SYSTEM_PROMPT });
+    expect(built.at(-1)).toEqual({ role: "user", content: "LATEST_QUESTION" });
+    expect(built.some((m) => m.content.includes("RECENT_2"))).toBe(true);
+    expect(built.some((m) => m.content.includes("OLD_1"))).toBe(false);
+  });
+
+  it("flattens multimodal array content defensively if cast from CloudChatMessage", () => {
+    const multimodal = [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Describe this" },
+          { type: "image_url", image_url: { url: "data:image/png;base64,abc" } },
+        ],
+      },
+    ] as unknown as ShadowCoreChatMessage[];
+
+    const built = buildShadowCoreMessages(multimodal);
+    expect(built.at(-1)).toEqual({ role: "user", content: "Describe this" });
+  });
+
+  it("detects long-form document/essay requests for higher output token budget", () => {
+    expect(isShadowCoreLongFormRequest([{ role: "user", content: "write a 4 page document on yourself" }])).toBe(true);
+    expect(isShadowCoreLongFormRequest([{ role: "user", content: "i want essay here not as a doc" }])).toBe(true);
+    expect(isShadowCoreLongFormRequest([{ role: "user", content: "hi" }])).toBe(false);
+    expect(isShadowCoreLongFormRequest([{ role: "user", content: "what is 2+2?" }])).toBe(false);
   });
 });

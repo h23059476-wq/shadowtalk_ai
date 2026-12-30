@@ -92,7 +92,12 @@ describe("generateShadowCoreChat — enable_thinking contract", () => {
   it("sends enable_thinking:false by default (fast answers)", async () => {
     h.script = ["<think></think>", "Quick answer."];
     const { content } = await generateShadowCoreChat([{ role: "user", content: "hi" }]);
-    expect(lastRequest().chat_template_kwargs).toEqual({ enable_thinking: false });
+    expect(lastRequest()).toMatchObject({
+      chat_template_kwargs: { enable_thinking: false },
+      temperature: 0.1,
+      top_k: 50,
+      penalty_repeat: 1.1,
+    });
     expect(content).toBe("Quick answer.");
   });
 

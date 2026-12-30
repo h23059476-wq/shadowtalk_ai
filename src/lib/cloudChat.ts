@@ -103,10 +103,11 @@ function getFunctionsUrl(): string {
  */
 const LOCAL_CONTEXT_CHAR_LIMIT = 8000;
 
-/** Total characters across all message contents (text parts only). */
-function totalMessageChars(messages: CloudChatMessage[]): number {
+/** Total characters across conversation turns (excludes app-generated system prompts, which local engines strip/fit). */
+function totalConversationChars(messages: CloudChatMessage[]): number {
   let total = 0;
   for (const m of messages) {
+    if (m.role === "system") continue;
     if (typeof m.content === "string") total += m.content.length;
     else if (Array.isArray(m.content)) {
       for (const part of m.content) {
@@ -178,9 +179,13 @@ export function hasFrontierTrigger(
 /**
  * Decide whether this request exceeds the on-device model's competence:
  * explicit cloud model selection, web search/fetch, structured output,
- * vision input, or a payload beyond the local context window. Trivial
- * chit-chat is exempt from the size check — a greeting must always get a
- * reply (the payload is context-fitted before it reaches the engine).
+ * vision input, or conversation turns beyond the local context window.
+ *
+ * System messages are excluded from the size check because both local engines
+ * strip/trim the app-generated ~12 KB cloud persona prompt before inference
+ * (`buildShadowCoreMessages` / `fitMessagesToLocal`) — counting it previously
+ * forced every non-greeting (even `"hy"` or `"what is 2+2?"`) off the loaded
+ * on-device model and onto the cloud gateway.
  */
 export function shouldEscalateToCloud(
   messages: CloudChatMessage[],
@@ -188,7 +193,7 @@ export function shouldEscalateToCloud(
 ): boolean {
   if (hasFrontierTrigger(messages, opts)) return true;
   if (isTrivialChitChat(messages)) return false;
-  return totalMessageChars(messages) > LOCAL_CONTEXT_CHAR_LIMIT;
+  return totalConversationChars(messages) > LOCAL_CONTEXT_CHAR_LIMIT;
 }
 
 const ESCALATION_ERROR =

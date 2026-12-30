@@ -7,10 +7,9 @@ import { recordLandingView } from "@/lib/growth/funnelEvents";
 import { useEffect } from "react";
 
 /**
- * Root route. Anonymous visitors (first-time and returning) see the marketing
- * home at `/`; signed-in users go straight to `/chatbot`. The landing-skip for
- * return visitors is currently disabled — `shouldSkipLandingForReturnVisitor`
- * always returns false (see src/lib/growth/firstVisit.ts).
+ * Root route. First-time anonymous visitors see the marketing home at `/home`
+ * (keeping it indexable for search engines); signed-in users and returning
+ * visitors who already chatted go straight to `/chatbot`.
  */
 export default function RootRoute() {
   const { loading, user } = useAuth();

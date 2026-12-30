@@ -141,11 +141,175 @@ export function stripThinkArtifacts(text: string): string {
   return closed.replace(/^\s+/, "");
 }
 
+/** Context window configured on wllama when loading Shadow-Core-1.7B. */
+export const SHADOW_CORE_CONTEXT_TOKENS = 4096;
+/** Default max generated tokens reserved out of the context window. */
+export const SHADOW_CORE_DEFAULT_MAX_TOKENS = 1024;
+/** Expanded max generated tokens when the user explicitly requests a long document/essay. */
+export const SHADOW_CORE_LONG_FORM_MAX_TOKENS = 2048;
+/** Headroom for chat-template special tokens, role markers, and BOS/EOS. */
+const SHADOW_CORE_TEMPLATE_HEADROOM_TOKENS = 256;
+/** Conservative chars-per-token estimate (safe for markdown, code, and Urdu). */
+const SHADOW_CORE_CHARS_PER_TOKEN = 3.0;
+/** Hard cap for caller-supplied extra system context (beyond the identity shield). */
+const SHADOW_CORE_EXTRA_SYSTEM_CHAR_LIMIT = 1200;
+/** Minimum characters always reserved for the newest conversation turn. */
+const SHADOW_CORE_MIN_CONVO_RESERVE_CHARS = 512;
+
+/**
+ * Tiny anti-hallucination rule injected whenever the user asks Shadow-Core to
+ * write a document, essay, report, etc. Without this, the 1.7B model mixes
+ * phrases from its identity training ("generated locally", "IndexedDB") and
+ * falsely claims a file was saved to a separate workspace instead of writing
+ * the text in chat (where `DocumentArtifact` renders the real export card).
+ */
+export const SHADOW_CORE_INLINE_DOCUMENT_RULE =
+  "Output rule: You have no separate file store, tool runner, or IndexedDB document saver. " +
+  "When asked to write a document, essay, article, report, memo, or story, ALWAYS write the FULL text directly in this reply using Markdown headings (# Title, ## Section). " +
+  "Never claim a document was already generated, saved locally, or placed in a workspace/offline file store.";
+
+const LONG_FORM_REQUEST_RE =
+  /\b(?:write|create|draft|generate|compose|give\s+me|want|make)\b[\s\S]{0,60}\b(?:essay|document|doc|report|article|paper|proposal|whitepaper|blog\s*post|memo|resume|letter|story|guide|\d+\s*-?\s*page)/i;
+
+/** True when the latest user turn asks for a long-form document or essay. */
+export function isShadowCoreLongFormRequest(messages: ShadowCoreChatMessage[]): boolean {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role !== "user") continue;
+    return LONG_FORM_REQUEST_RE.test(contentToText(messages[i].content));
+  }
+  return false;
+}
+
+export interface BuildShadowCoreMessagesOptions {
+  /** Total model context window in tokens (defaults to `SHADOW_CORE_CONTEXT_TOKENS`). */
+  nCtx?: number;
+  /** Output token reserve for this run (defaults to `SHADOW_CORE_DEFAULT_MAX_TOKENS`). */
+  maxTokens?: number;
+}
+
+function contentToText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((part) => {
+        if (part && typeof part === "object" && "type" in part && (part as { type?: unknown }).type === "text") {
+          const text = (part as { text?: unknown }).text;
+          return typeof text === "string" ? text : "";
+        }
+        return "";
+      })
+      .filter(Boolean)
+      .join("\n");
+  }
+  return "";
+}
+
+function trimAtLineBoundary(text: string, cap: number): string {
+  if (text.length <= cap) return text;
+  if (cap <= 0) return "";
+  const slice = text.slice(0, cap);
+  const nl = slice.lastIndexOf("\n");
+  const head = nl > cap * 0.5 ? slice.slice(0, nl) : slice;
+  return `${head.trimEnd()}\n[...]`;
+}
+
+/**
+ * Strip cloud-only prompt sections that duplicate `SHADOW_CORE_CLIENT_SYSTEM_PROMPT`
+ * or instruct the 1.7B model with large JSON visual schemas. Preserves compact
+ * app context (personality, `## User context` / business memory, mode prompt)
+ * and any unrelated caller-supplied system messages.
+ */
+function compactExtraSystemContent(raw: string): string {
+  let text = raw;
+  const hasCloudPersona = text.includes("## About ShadowTalk AI (your identity)");
+  if (hasCloudPersona) {
+    text = text.replace(/## About ShadowTalk AI \(your identity\)[\s\S]*?(?=\n## |$)/, "");
+    text = text.replace(/## Response format rules \(IMPORTANT\)[\s\S]*?(?=\n## |$)/, "");
+  }
+  if (text.includes("## Visuals — JSON-to-Engine contract")) {
+    text = text.replace(
+      /## Visuals — JSON-to-Engine contract[\s\S]*?(?:render information, not art\.|(?=\n## |$))/,
+      "",
+    );
+  }
+  return text.replace(/\n{3,}/g, "\n\n").trim();
+}
+
 /**
  * Prepend the identity shield as the FIRST system message (before any
- * app-owned system block — persona, memory, document directives). llama.cpp
- * merges consecutive system messages, so the shield always reads first.
+ * app-owned system block — personality, memory, mode prompt), strip redundant
+ * cloud-only persona/visual blocks, and fit the remaining system + chat turns
+ * inside the wllama context budget (`nCtx - maxTokens - headroom`).
+ *
+ * Without this fitting, the full cloud `buildChatSystemPrompt()` (~12 KB) plus
+ * `SHADOW_CORE_CLIENT_SYSTEM_PROMPT` (~2.7 KB) totaled ~14.9 KB (~3,700–4,250+
+ * tokens) before even adding `businessMemory`, history, `"hi"`, or
+ * `max_tokens: 1024`, overflowing `n_ctx: 4096`.
  */
-export function buildShadowCoreMessages(messages: ShadowCoreChatMessage[]): ShadowCoreChatMessage[] {
-  return [{ role: "system", content: SHADOW_CORE_CLIENT_SYSTEM_PROMPT }, ...messages];
+export function buildShadowCoreMessages(
+  messages: ShadowCoreChatMessage[],
+  options: BuildShadowCoreMessagesOptions = {},
+): ShadowCoreChatMessage[] {
+  const nCtx = options.nCtx ?? SHADOW_CORE_CONTEXT_TOKENS;
+  const maxTokens = options.maxTokens ?? SHADOW_CORE_DEFAULT_MAX_TOKENS;
+  const inputTokenBudget = Math.max(128, nCtx - maxTokens - SHADOW_CORE_TEMPLATE_HEADROOM_TOKENS);
+  const charBudget = Math.floor(inputTokenBudget * SHADOW_CORE_CHARS_PER_TOKEN);
+
+  const shield: ShadowCoreChatMessage = {
+    role: "system",
+    content: SHADOW_CORE_CLIENT_SYSTEM_PROMPT,
+  };
+  let used = shield.content.length;
+
+  const extraSystemCap = Math.max(
+    0,
+    Math.min(
+      SHADOW_CORE_EXTRA_SYSTEM_CHAR_LIMIT,
+      charBudget - used - SHADOW_CORE_MIN_CONVO_RESERVE_CHARS,
+    ),
+  );
+
+  const extraSystem: ShadowCoreChatMessage[] = [];
+  let extraSystemUsed = 0;
+
+  // Always remind the 1.7B model to emit documents/essays inline rather than
+  // hallucinating a saved file in IndexedDB or an "offline file store".
+  if (extraSystemCap >= SHADOW_CORE_INLINE_DOCUMENT_RULE.length) {
+    extraSystem.push({ role: "system", content: SHADOW_CORE_INLINE_DOCUMENT_RULE });
+    extraSystemUsed += SHADOW_CORE_INLINE_DOCUMENT_RULE.length;
+  }
+
+  for (const m of messages) {
+    if (m.role !== "system") continue;
+    const cleaned = compactExtraSystemContent(contentToText(m.content));
+    if (!cleaned || cleaned === SHADOW_CORE_CLIENT_SYSTEM_PROMPT) continue;
+    const remaining = extraSystemCap - extraSystemUsed;
+    if (remaining <= 0) break;
+    const fitted = trimAtLineBoundary(cleaned, remaining);
+    if (!fitted) continue;
+    extraSystem.push({ role: "system", content: fitted });
+    extraSystemUsed += fitted.length;
+  }
+  used += extraSystemUsed;
+
+  const convo = messages.filter((m) => m.role !== "system");
+  const kept: ShadowCoreChatMessage[] = [];
+  const remainingForConvo = Math.max(0, charBudget - used);
+  let convoUsed = 0;
+  for (let i = convo.length - 1; i >= 0; i--) {
+    const m = convo[i];
+    const text = contentToText(m.content);
+    if (!text) continue;
+    if (convoUsed + text.length > remainingForConvo) {
+      if (kept.length === 0 && remainingForConvo > 0) {
+        kept.push({ role: m.role, content: text.slice(0, remainingForConvo) });
+      }
+      break;
+    }
+    convoUsed += text.length;
+    kept.push({ role: m.role, content: text });
+  }
+  kept.reverse();
+
+  return [shield, ...extraSystem, ...kept];
 }

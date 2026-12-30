@@ -1,37 +1,50 @@
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { MessageCircle, Bot, Zap, ArrowRight, Search, Workflow, Target, Key, Cpu, Sparkles, WifiOff } from "lucide-react";
-import { useNavigate } from "react-router-dom";
-import { CommandPaletteContext } from "@/App";
-import { BRAND, BRAND_HOOKS, LANDING_COPY } from "@/lib/brand";
+import {
+  ArrowRight,
+  Cloud,
+  Cpu,
+  Key,
+  MessageCircle,
+  Sparkles,
+  WifiOff,
+} from "lucide-react";
+import { BRAND } from "@/lib/brand";
 import { usePlatformMetrics } from "@/hooks/usePlatformMetrics";
 import { formatTractionDaily, formatTractionUsers } from "@/lib/formatMetrics";
-import { StealthKillSwitch } from "@/components/StealthKillSwitch";
-import { useStealthKillSwitch } from "@/hooks/useStealthKillSwitch";
 import { trackShadowTalkEvent } from "@/lib/analyticsEventTracker";
 import { enterChatbotInstantly } from "@/lib/instantAccess";
-import FreeTierLimitsStrip from "@/components/growth/FreeTierLimitsStrip";
-import ProofOverHypeBar from "@/components/growth/ProofOverHypeBar";
+import { stagePromptPrefill } from "@/lib/promptPrefill";
+
+const VERIFIED_GUIDE_LINKS = [
+  { label: "Offline AI Chat", to: "/offline-ai-chat" },
+  { label: "AI for Students", to: "/ai-chat-for-students" },
+  { label: "Prompt Library", to: "/prompt-library" },
+  { label: "Compare", to: "/compare" },
+] as const;
+
+const TRUST_BADGES = [
+  { icon: WifiOff, label: "Offline on-device" },
+  { icon: Key, label: "Zero-proxy BYOK" },
+  { icon: Sparkles, label: "No signup required" },
+] as const;
 
 const HeroSection = () => {
   const navigate = useNavigate();
-  const { open: openCommandPalette } = useContext(CommandPaletteContext);
-  const [showDemo, setShowDemo] = useState(false);
+  const [heroPrompt, setHeroPrompt] = useState("");
   const metrics = usePlatformMetrics();
-  const { isStealthMode } = useStealthKillSwitch();
 
-  useEffect(() => {
-    const dismissed = localStorage.getItem("shadowtalk-demo-dismissed");
-    if (!dismissed) setShowDemo(true);
-  }, []);
-
-  const handleDismissDemo = () => {
-    localStorage.setItem("shadowtalk-demo-dismissed", "true");
-    setShowDemo(false);
+  const handleHeroPromptSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = heroPrompt.trim();
+    trackShadowTalkEvent("cta_clicked", { cta_name: "hero_inline_prompt" });
+    if (trimmed) stagePromptPrefill(trimmed);
+    enterChatbotInstantly(navigate, "/chatbot");
   };
 
   return (
-    <section className="shadowtalk-hero neural-bg relative min-h-[100dvh] min-h-screen flex items-center justify-center overflow-hidden">
+    <section className="shadowtalk-hero neural-bg relative min-h-[100dvh] flex items-center justify-center overflow-hidden">
       <div className="absolute inset-0 bg-grid-dense opacity-20 z-[2]" aria-hidden />
       <div
         className="absolute top-1/4 left-1/4 w-[360px] h-[360px] blur-[60px] bg-primary/15 rounded-full z-[2] pointer-events-none"
@@ -44,243 +57,155 @@ const HeroSection = () => {
         data-decorative="ambient"
       />
 
-      <div className="container mx-auto px-4 sm:px-6 text-center relative z-10 pt-20 sm:pt-24 pb-12 sm:pb-16">
-        <div className="max-w-4xl mx-auto space-y-6">
-          {/* Explicit value-prop eyebrow — screams core value within 3 seconds */}
-          <div className="inline-flex items-center flex-wrap justify-center gap-2 glass-subtle rounded-full px-4 py-2 sm:px-5 sm:py-2.5 mb-6 sm:mb-8 max-w-[95vw] border-primary/30">
-            <WifiOff className="h-4 w-4 text-primary shrink-0" />
-            <span className="text-xs sm:text-sm font-semibold tracking-wide text-center text-foreground">
+      <div className="container mx-auto px-4 sm:px-6 text-center relative z-10 pt-24 sm:pt-28 pb-14">
+        <div className="max-w-4xl mx-auto">
+          {/* 1. Eyebrow — canonical offline category claim */}
+          <div className="inline-flex items-center justify-center gap-2 glass-subtle rounded-full px-4 py-1.5 mb-6 max-w-[95vw] border-primary/30">
+            <WifiOff className="h-3.5 w-3.5 text-primary shrink-0" />
+            <span className="text-xs sm:text-sm font-medium tracking-wide text-foreground">
               The first AI chat in a browser that works offline — and syncs when you're back
             </span>
-            <span className="w-2 h-2 bg-success rounded-full shrink-0 animate-pulse" />
           </div>
 
-          {/* Two-line value-prop headline — instantly tells builders what we are */}
-          <h1 className="text-3xl sm:text-4xl md:text-6xl lg:text-7xl font-bold mb-4 sm:mb-6 leading-[1.1] tracking-tight px-1">
+          {/* 2. Headline + crisp 1-line subtitle separating Offline vs BYOK Cloud */}
+          <h1 className="text-3xl sm:text-5xl md:text-6xl font-bold mb-4 leading-[1.1] tracking-tight">
             <span className="gradient-text inline-block">{BRAND.heroHeadline[0]}</span>{" "}
             <br className="hidden sm:block" />
             <span className="gradient-text inline-block">{BRAND.heroHeadline[1]}</span>
           </h1>
 
-          <p className="text-sm sm:text-base md:text-lg text-foreground/90 mb-5 max-w-3xl mx-auto leading-relaxed px-2 font-medium">
-            100% BYOK &amp; WebGPU Local Vector RAG. One workspace, every frontier model, zero data leaves your device — even with no signal.
+          <p className="text-sm sm:text-base text-muted-foreground mb-7 max-w-2xl mx-auto leading-relaxed">
+            Run <span className="text-foreground font-medium">Shadow-Core-1.7B offline on CPU</span> (via wllama, no WebGPU needed) — or switch to{" "}
+            <span className="text-foreground font-medium">zero-proxy BYOK cloud</span> across 16+ providers.
           </p>
 
-          <p className="text-xs sm:text-sm md:text-base text-muted-foreground mb-7 max-w-2xl mx-auto leading-relaxed px-2">
-            {BRAND.heroSubtitle}
-          </p>
-
-          {/* Value Highlights */}
-          {/* 1-click demo / connect key — above the fold, zero friction */}
-          <div className="mb-5 w-full max-w-2xl mx-auto px-2">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+          {/* 3. Inline prompt bar + 1 secondary link */}
+          <form
+            onSubmit={handleHeroPromptSubmit}
+            className="w-full max-w-2xl mx-auto"
+            aria-label="Start chatting instantly"
+          >
+            <div className="flex items-center gap-2 rounded-2xl border border-primary/35 bg-card/85 backdrop-blur-md p-1.5 pl-4 shadow-lg focus-within:border-primary/70 transition-colors">
+              <MessageCircle className="h-4 w-4 text-primary shrink-0" />
+              <input
+                type="text"
+                value={heroPrompt}
+                onChange={(e) => setHeroPrompt(e.target.value)}
+                placeholder="Ask anything — jump straight into ShadowTalk chat..."
+                aria-label="Ask anything to start chatting"
+                className="min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground/80 focus:outline-none py-2.5"
+              />
               <Button
-                size="lg"
-                className="btn-glow btn-3d-primary text-base sm:text-lg px-6 sm:px-8 py-5 sm:py-6 group rounded-xl w-full sm:w-auto bg-gradient-to-r from-primary to-cyan-500 hover:from-primary/90 hover:to-cyan-500/90 border-0"
-                onClick={() => {
-                  trackShadowTalkEvent("cta_clicked", { cta_name: "try_demo_no_signup" });
-                  // 1-click instant access: silently creates the free account
-                  // (no form) on the way in — hero stays fast and indexable.
-                  enterChatbotInstantly(navigate, "/chatbot?demo=true");
-                }}
+                type="submit"
+                size="sm"
+                className="shrink-0 rounded-xl bg-gradient-to-r from-primary to-cyan-500 hover:from-primary/90 hover:to-cyan-500/90 text-white px-4 py-2 gap-1.5"
               >
-                <Zap className="mr-2 sm:mr-3 h-5 w-5 fill-current" />
-                Try Demo — No Signup
-                <ArrowRight className="ml-2 sm:ml-3 h-5 w-5 group-hover:translate-x-1 transition-transform" />
-              </Button>
-              <Button
-                variant="outline"
-                size="lg"
-                className="btn-3d-secondary text-base sm:text-lg px-6 sm:px-7 py-5 sm:py-6 border-primary/40 bg-card/40 hover:border-primary/60 hover:bg-card/60 rounded-xl w-full sm:w-auto gap-2 group"
-                onClick={() => {
-                  trackShadowTalkEvent("cta_clicked", { cta_name: "connect_api_key_byok" });
-                  enterChatbotInstantly(navigate, "/chatbot?byok=true&view=settings");
-                }}
-              >
-                <Key className="h-5 w-5 text-primary group-hover:scale-110 transition-transform" />
-                Connect Your API Key
+                Chat now
+                <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </div>
-            <p className="text-[11px] sm:text-xs text-muted-foreground/70 text-center mt-2.5">
-              No card · No email · Pick Claude, GPT-4o, Gemini, Llama — all on your own keys
-            </p>
+          </form>
+
+          <div className="mt-3.5 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <span>Prefer your own OpenAI, Claude, Gemini, or Groq key?</span>
+            <button
+              type="button"
+              onClick={() => {
+                trackShadowTalkEvent("cta_clicked", { cta_name: "connect_api_key_byok" });
+                enterChatbotInstantly(navigate, "/chatbot?byok=true&view=settings");
+              }}
+              className="inline-flex items-center gap-1 font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+            >
+              <Key className="h-3 w-3" />
+              Connect API key
+            </button>
           </div>
 
-          {/* BYOK / WebGPU / RAG feature pills — explicit, scannable */}
-          <div className="mb-6 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 px-2">
-            {[
-              { icon: Key, label: "100% BYOK" },
-              { icon: WifiOff, label: "Works without internet" },
-              { icon: Cpu, label: "WebGPU Local Inference" },
-              { icon: Sparkles, label: "Local Vector RAG" },
-              { icon: Workflow, label: "Multi-Model Canvas" },
-            ].map((pill) => (
+          {/* 4. Lightweight workspace preview */}
+          <div
+            className="mt-9 max-w-3xl mx-auto rounded-2xl border border-border/70 bg-card/75 backdrop-blur-xl shadow-2xl overflow-hidden text-left"
+            aria-label="ShadowTalk workspace preview"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-2.5 bg-background/50">
+              <div className="flex items-center gap-2 min-w-0">
+                <Cpu className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                <span className="text-xs font-semibold text-foreground truncate">Shadow-Core-1.7B</span>
+                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-500 shrink-0">
+                  Works offline
+                </span>
+              </div>
+              <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-sky-500/25 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-medium text-sky-400 shrink-0">
+                <Cloud className="h-3 w-3" />
+                Zero-proxy BYOK ready
+              </div>
+            </div>
+            <div className="p-4 sm:p-5 space-y-3.5">
+              <div className="flex justify-end">
+                <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-cyan-500/90 px-3.5 py-2 text-xs sm:text-sm text-white font-medium">
+                  Chart Q1–Q4 signups: 120, 185, 240, 310.
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                  <Sparkles className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <p className="text-xs sm:text-sm text-foreground/90 leading-relaxed">
+                    Here&apos;s your quarterly growth chart — generated locally on your device.
+                  </p>
+                  <div className="grid grid-cols-4 gap-2 items-end h-16 rounded-xl border border-border/50 bg-background/40 px-3 pb-2 pt-3">
+                    {[
+                      { label: "Q1", h: "h-5", val: "120" },
+                      { label: "Q2", h: "h-7", val: "185" },
+                      { label: "Q3", h: "h-9", val: "240" },
+                      { label: "Q4", h: "h-11", val: "310" },
+                    ].map((bar) => (
+                      <div key={bar.label} className="flex flex-col items-center gap-1">
+                        <div className={`w-full max-w-[36px] rounded-t-md bg-gradient-to-t from-primary/60 to-cyan-400 ${bar.h}`} />
+                        <span className="text-[9px] text-muted-foreground font-mono">
+                          {bar.label} · {bar.val}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 5. Concise trust badges (3 max) */}
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+            {TRUST_BADGES.map(({ icon: Icon, label }) => (
               <div
-                key={pill.label}
-                className="inline-flex items-center gap-1.5 glass-subtle rounded-full px-3 py-1.5 sm:px-4 sm:py-2 text-[10px] sm:text-xs font-medium text-foreground/85 border-primary/15"
+                key={label}
+                className="inline-flex items-center gap-1.5 glass-subtle rounded-full px-3.5 py-1.5 text-xs font-medium text-foreground/85 border-border/60"
               >
-                <pill.icon className="h-3.5 w-3.5 text-primary" />
-                {pill.label}
+                <Icon className="h-3.5 w-3.5 text-primary" />
+                {label}
               </div>
             ))}
           </div>
 
-          <div className="mb-3 w-full max-w-2xl mx-auto px-2">
-            <div className="glass-subtle rounded-xl border border-success/25 bg-success/5 px-4 py-2.5 text-sm sm:text-center">
-              <span className="font-semibold text-success">Free to start:</span>
-              <span className="text-muted-foreground"> instant guest chat, daily shared limits, and on-device models — no signup. </span>
-              <span className="text-muted-foreground">Founder Lifetime unlocks the full stack with one payment.</span>
-            </div>
-          </div>
+          {/* Render live traction only once loaded — no flash */}
+          {!metrics.isLoading && metrics.totalUsers > 0 && (
+            <p className="mt-4 text-xs text-muted-foreground/80">
+              {formatTractionUsers(metrics.totalUsers)} · {formatTractionDaily(metrics.dailyActiveUsers)}
+            </p>
+          )}
 
-          <div className="mb-3 w-full max-w-2xl mx-auto px-2">
-            <div className="glass-subtle rounded-xl border border-primary/20 bg-primary/5 px-4 py-2 text-xs sm:text-center text-muted-foreground">
-              BYOK passes your provider's prices through at cost — no ShadowTalk proxy, no markup, no reselling.
-            </div>
-          </div>
-
-          {/* Secondary CTAs — explore sections, pricing */}
-          <div className="mb-10 sm:mb-14 w-full max-w-md sm:max-w-none mx-auto px-2">
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3">
-              <Button
-                variant="outline"
-                size="default"
-                className="btn-3d-tertiary text-sm sm:text-base px-5 sm:px-6 py-4 sm:py-5 border-border/60 bg-card/40 hover:border-primary/40 hover:bg-card/60 rounded-xl w-full sm:w-auto gap-2 group"
-                onClick={() => {
-                  trackShadowTalkEvent("cta_clicked", { cta_name: "run_first_agent" });
-                  enterChatbotInstantly(navigate, "/chatbot?demo=true");
-                }}
-              >
-                <Zap className="h-4 w-4" />
-                Run Your First Agent
-                <ArrowRight className="ml-1.5 h-4 w-4 group-hover:translate-x-1 transition-transform" />
-              </Button>
-              <Button
-                variant="outline"
-                size="default"
-                className="btn-3d-tertiary text-sm sm:text-base px-5 sm:px-6 py-4 sm:py-5 border-border/60 bg-card/40 hover:border-primary/40 hover:bg-card/60 rounded-xl w-full sm:w-auto"
-                onClick={() => navigate("/pricing")}
-              >
-                View pricing — free to use
-              </Button>
-              <Button
-                variant="outline"
-                size="default"
-                className="btn-3d-tertiary text-sm sm:text-base px-5 sm:px-6 py-4 sm:py-5 border-border/60 bg-card/40 hover:border-cyan-500/40 hover:bg-card/60 rounded-xl w-full sm:w-auto gap-2 group"
-                onClick={() => {
-                  document.getElementById("sections-hub")?.scrollIntoView({ behavior: "smooth" });
-                }}
-              >
-                <Target className="h-4 w-4 text-cyan-400 group-hover:scale-110 transition-transform" />
-                <span>Explore Sections</span>
-                <span className="text-xs text-muted-foreground font-mono">↓</span>
-              </Button>
-            </div>
-          </div>
-
-          <div className="max-w-2xl mx-auto mb-8 px-2">
-            <FreeTierLimitsStrip />
-          </div>
-
-          <div className="mb-8 px-2">
-            <ProofOverHypeBar />
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6 text-muted-foreground">
-            <div className="flex items-center space-x-2">
-              <Workflow className="h-4 w-4 text-success" />
-              <span className="text-sm font-medium">Multi-Step Agents</span>
-            </div>
-            <div className="hidden sm:block w-px h-4 bg-border" />
-            <div className="flex items-center space-x-2">
-              <Zap className="h-4 w-4 text-warning" />
-              <span className="text-sm font-medium">E2EE Chat</span>
-            </div>
-            <div className="hidden sm:block w-px h-4 bg-border" />
-            <div className="flex items-center space-x-2">
-              <Target className="h-4 w-4 text-primary" />
-              <span className="text-sm font-medium">Deep Research</span>
-            </div>
-          </div>
-
-          <div className="mt-6 text-xs sm:text-sm text-muted-foreground/90">
-            {metrics.isLoading
-              ? "Loading live metrics…"
-              : `${formatTractionUsers(metrics.totalUsers)} · ${formatTractionDaily(metrics.dailyActiveUsers)}`}
-          </div>
-
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-2">
-            {[
-              { label: "Anonymous AI", href: "/anonymous-ai" },
-              { label: "Offline AI Chat", href: "/offline-ai-chat" },
-              { label: "Multilingual AI", href: "/multilingual-ai" },
-              { label: "Best AI non-English", href: "/best-ai-non-english" },
-              { label: "GEO Docs", href: "/docs/geos" },
-            ].map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="glass-subtle rounded-lg px-3 py-1.5 sm:px-4 sm:py-2 text-[10px] sm:text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+          {/* Verified high-engagement internal routes */}
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+            {VERIFIED_GUIDE_LINKS.map((link) => (
+              <Link
+                key={link.to}
+                to={link.to}
+                className="rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
               >
                 {link.label}
-              </a>
+              </Link>
             ))}
           </div>
-
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-2">
-            {["🤖 Guest chat — no signup", "🔑 16+ provider BYOK", "📶 Offline on-device AI", "🔒 AES-256 Private Mode", "🛠️ Agentic IDE"].map(
-              (badge) => (
-                <div
-                  key={badge}
-                  className="glass-subtle rounded-full px-3 py-1.5 sm:px-4 sm:py-2 text-[10px] sm:text-xs font-medium text-muted-foreground"
-                >
-                  {badge}
-                </div>
-              ),
-            )}
-          </div>
-
-          <div className="mt-8 flex flex-col items-center gap-3 max-w-md mx-auto">
-            <p className="text-xs text-muted-foreground/70 text-center">{LANDING_COPY.founder.line}</p>
-            <div className="flex flex-col items-center gap-2 glass-subtle rounded-xl px-4 py-3 border border-border/50">
-              <p className="text-[11px] text-muted-foreground text-center leading-relaxed">
-                {isStealthMode
-                  ? "Stealth is on — outbound requests are blocked. Use SURFACE in the bar above to reconnect."
-                  : "Block outbound traffic from the browser and switch to the sovereign dark theme."}
-              </p>
-              <StealthKillSwitch />
-            </div>
-          </div>
         </div>
-
-        {showDemo && (
-          <div className="fixed bottom-4 right-4 sm:bottom-8 sm:right-8 z-50 flex items-center gap-2 sm:gap-3 max-w-[calc(100vw-2rem)]">
-            <button
-              onClick={() => {
-                openCommandPalette();
-                handleDismissDemo();
-              }}
-              className="group flex items-center gap-2 sm:gap-3 bg-primary text-primary-foreground px-4 py-3 sm:px-5 sm:py-3.5 rounded-2xl shadow-lg shadow-primary/25"
-            >
-              <Search className="h-5 w-5 shrink-0" />
-              <span className="font-semibold text-sm">Explore ShadowTalk</span>
-              <kbd className="hidden sm:inline-flex items-center gap-0.5 bg-primary-foreground/20 text-primary-foreground/90 text-xs px-2 py-0.5 rounded-md font-mono">
-                ⌘K
-              </kbd>
-            </button>
-            <button
-              onClick={handleDismissDemo}
-              className="text-muted-foreground hover:text-foreground bg-muted/80 backdrop-blur-sm rounded-full p-1.5"
-              title="Dismiss"
-              type="button"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M18 6 6 18" />
-                <path d="m6 6 12 12" />
-              </svg>
-            </button>
-          </div>
-        )}
       </div>
     </section>
   );

@@ -19,6 +19,15 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: credentialless
 
+# Multi-threaded wllama WASM (Shadow-Core-1.7B) requires SharedArrayBuffer.
+/chatbot
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
+
+/chatbot/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
+
 /sw.js
   Cross-Origin-Resource-Policy: same-origin
   Cache-Control: no-cache

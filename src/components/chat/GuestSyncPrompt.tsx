@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { backend } from "@/integrations/local/client";
 import { useToast } from "@/hooks/use-toast";
 import { trackEvent } from "@/lib/ga4";
+import { isCrossOriginIsolated } from "@/lib/crossOriginIsolation";
 
 /**
  * Floating guest-upgrade pill — the "One Tap in the corner".
@@ -55,10 +56,25 @@ export default function GuestSyncPrompt({ isAnonymous }: { isAnonymous: boolean 
     }
   };
 
+  const goToUpgradePage = () => {
+    // Full document navigation when cross-origin isolated (/chatbot sets
+    // COOP: same-origin for multi-threaded wllama WASM), so /auth loads with
+    // popup-friendly COOP: same-origin-allow-popups and Google OAuth works.
+    if (isCrossOriginIsolated()) {
+      window.location.assign("/auth?flow=upgrade");
+      return;
+    }
+    navigate("/auth?flow=upgrade");
+  };
+
   const linkGoogle = async () => {
-    setLinking(true);
     // GA4 (privacy-safe: no params) — sync intent clicked.
     trackEvent("sync_or_export_clicked");
+    if (isCrossOriginIsolated()) {
+      window.location.assign("/auth?flow=upgrade");
+      return;
+    }
+    setLinking(true);
     try {
       const { data, error } = await backend.auth.linkIdentity({ provider: "google" });
       if (error) throw error;
@@ -118,7 +134,7 @@ export default function GuestSyncPrompt({ isAnonymous }: { isAnonymous: boolean 
         onClick={() => {
           // GA4 (privacy-safe: no params) — email-link intent clicked.
           trackEvent("sync_or_export_clicked");
-          navigate("/auth?flow=upgrade");
+          goToUpgradePage();
         }}
         aria-label="Link with email instead"
         className="rounded-full p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors cursor-pointer"

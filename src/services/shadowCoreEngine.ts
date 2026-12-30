@@ -22,24 +22,21 @@
 import { Wllama } from "@wllama/wllama";
 import {
   SHADOW_CORE_CLIENT_SYSTEM_PROMPT,
+  SHADOW_CORE_CONTEXT_TOKENS,
+  SHADOW_CORE_DEFAULT_MAX_TOKENS,
   SHADOW_CORE_GGUF_BASENAME,
   SHADOW_CORE_GGUF_BYTES,
   SHADOW_CORE_HF_REPO,
+  SHADOW_CORE_LONG_FORM_MAX_TOKENS,
   SHADOW_CORE_MODEL_ID,
   buildShadowCoreMessages,
   isShadowCoreGgufCacheKey,
+  isShadowCoreLongFormRequest,
   resolveShadowCoreGgufUrl,
   stripThinkArtifacts,
   type ShadowCoreChatMessage,
 } from "@/ai/shadowCoreModel";
 import { isShadowCoreThinkingEnabled } from "@/lib/shadowCoreThinking";
-import { getPerfProfile } from "@/lib/perf/devicePerfTier";
-import {
-  logColdLoadMs,
-  logDecodeTokPerSec,
-  perfNow,
-} from "@/lib/perf/localPerf";
-import { estimateTokens } from "@/lib/tokenOptimizer/tokenEstimation";
 
 export { SHADOW_CORE_MODEL_ID };
 
@@ -73,83 +70,6 @@ let wllama: Wllama | null = null;
 let loadPromise: Promise<Wllama> | null = null;
 let status: ShadowCoreStatus = { state: "idle", progress: 0, error: null };
 const subscribers = new Set<(s: ShadowCoreStatus) => void>();
-
-// ── Engine warm-up (shader/wasm pre-compile) ─────────────────────────────
-//
-// The FIRST completion on a freshly loaded engine pays one-time costs that
-// have nothing to do with the user's prompt (wasm table warm-up, sampler
-// init, prompt-processor JIT paths). A silent 1-token dummy generation right
-// after load absorbs those costs in the background, so the user's first real
-// message starts decoding instead of bootstrapping.
-//
-// Guards (the perf spec's "fails gracefully if cancelled, never writes
-// history"):
-//   - ONE warm-up per engine INSTANCE (identity check — a dispose + re-load
-//     re-arms it for the fresh worker);
-//   - a real generation ALWAYS wins: the warm-up skips when one is in flight,
-//     and a real message waits out an in-flight warm-up (a 1-token dummy is
-//     sub-second) instead of interleaving two completions on one wllama
-//     worker — wllama's task loop does not serialize concurrent completions;
-//   - never touches chat history or IndexedDB (pure engine-module scope);
-//   - every failure is swallowed — warm-up is best-effort;
-//   - disabled under vitest unless a test opts in explicitly.
-let warmupRun: Promise<void> | null = null;
-let warmedInstance: Wllama | null = null;
-let activeRealGeneration = false;
-let warmupEnabledForTests: boolean | null = null;
-let loadStartAt = 0;
-let coldLoadLogged = false;
-
-function warmupAllowed(): boolean {
-  if (warmupEnabledForTests !== null) return warmupEnabledForTests;
-  try {
-    return ((import.meta as unknown as { env?: Record<string, unknown> }).env ?? {}).VITEST !== true;
-  } catch {
-    return true;
-  }
-}
-
-/** Test hook — force-enable/disable the dummy warm-up. Pass null to restore auto. */
-export function __setShadowCoreWarmupForTests(enabled: boolean | null): void {
-  warmupEnabledForTests = enabled;
-}
-
-/** Test hook — resolves when the pending warm-up (if any) settles. */
-export function __pendingShadowCoreWarmupForTests(): Promise<void> | null {
-  return warmupRun;
-}
-
-function scheduleShadowCoreWarmup(): void {
-  if (!wllama || !isShadowCoreLoaded() || warmedInstance === wllama || warmupRun) return;
-  if (!warmupAllowed()) return;
-  const instance = wllama;
-  warmupRun = (async () => {
-    try {
-      // A real generation owns the engine — skip quietly.
-      if (activeRealGeneration || wllama !== instance) return;
-      await instance.createChatCompletion({
-        messages: buildShadowCoreMessages([{ role: "user", content: "warm" }]),
-        chat_template_kwargs: { enable_thinking: false },
-        max_tokens: 1,
-        temperature: 0,
-        stream: false,
-        cache_prompt: true,
-      });
-      if (wllama === instance) {
-        warmedInstance = instance;
-        if (!coldLoadLogged) {
-          coldLoadLogged = true;
-          logColdLoadMs(perfNow() - loadStartAt, { model: SHADOW_CORE_MODEL_ID, warmed: true });
-        }
-      }
-    } catch {
-      // Best-effort — a cancelled/failed warm-up must never surface.
-    } finally {
-      warmupRun = null;
-    }
-  })();
-  void warmupRun.catch(() => {});
-}
 
 function patch(partial: Partial<ShadowCoreStatus>): ShadowCoreStatus {
   status = { ...status, ...partial };
@@ -300,8 +220,6 @@ export async function loadShadowCore(
   if (isShadowCoreLoaded()) return true;
   try {
     patch({ state: "downloading", progress: 0, error: null });
-    loadStartAt = perfNow();
-    coldLoadLogged = false;
     const instance = await getWllama();
     try {
       if (typeof navigator !== "undefined" && navigator.storage?.persist) {
@@ -311,11 +229,15 @@ export async function loadShadowCore(
       // persistence denied — weights still cache, just evictable
     }
     const primaryUrl = resolveShadowCoreGgufUrl();
-    // Hardware-gated context window: low-tier devices (≤2GB RAM / ≤2 cores,
-    // see lib/perf/devicePerfTier) halve the KV cache to 2048 tokens so the
-    // 1GB-class GGUF never OOMs the wasm heap; capable devices keep 4096.
     const loadOptions = {
-      n_ctx: getPerfProfile().tier === "low" ? 2048 : 4096,
+      n_ctx: SHADOW_CORE_CONTEXT_TOKENS,
+      // wllama 4.1.0 defaults to n_gpu_layers: 99999 (auto WebGPU offload),
+      // which differs from the CPU path tested in headless Chrome and can
+      // trigger native WebGPU/ggml aborts on real GPU machines. Force the
+      // documented CPU path (also sets workerResources.noWebGPU = true so
+      // ggml-webgpu never initializes inside the worker).
+      n_gpu_layers: 0,
+      n_parallel: 1,
       progressCallback: ({ loaded, total }) => {
         const progress = total > 0 ? Math.max(0, Math.min(1, loaded / total)) : 0;
         patch({ progress });
@@ -334,15 +256,6 @@ export async function loadShadowCore(
       await instance.loadModelFromUrl(healed, loadOptions);
     }
     patch({ state: "ready", progress: 1, error: null });
-    // Kick the 1-token dummy generation so the engine is warm BEFORE the
-    // first real message. When warm-up is off (tests / opted out), the load
-    // itself is the measured cold start.
-    if (warmupAllowed()) {
-      scheduleShadowCoreWarmup();
-    } else if (!coldLoadLogged) {
-      coldLoadLogged = true;
-      logColdLoadMs(perfNow() - loadStartAt, { model: SHADOW_CORE_MODEL_ID, warmed: false });
-    }
     return true;
   } catch (error) {
     patch({
@@ -411,35 +324,34 @@ async function runShadowCoreCompletion(
   },
 ): Promise<string> {
   let accumulated = "";
-  let firstDeltaAt = 0;
   await wllama!.createChatCompletion({
-    messages: buildShadowCoreMessages(messages),
+    messages: buildShadowCoreMessages(messages, {
+      nCtx: SHADOW_CORE_CONTEXT_TOKENS,
+      maxTokens: run.maxTokens,
+    }),
     // Controllable reasoning — the LFM3 template accepts enable_thinking
     // (see training/shadow-core-1.7b: "integrations can re-enable thinking
     // via enable_thinking=True"). Explicit in BOTH modes so rendering never
     // depends on the template's implicit default.
     chat_template_kwargs: { enable_thinking: run.enableThinking },
+    // Match the published model's generation_config.json / manifest defaults
+    // (temperature 0.1, top_k 50, repetition_penalty 1.1 → llama.cpp penalty_repeat).
     max_tokens: run.maxTokens,
     temperature: run.temperature,
     top_k: 50,
+    penalty_repeat: 1.1,
     cache_prompt: true,
     abortSignal: run.signal,
     stream: true,
     onData: (chunk) => {
       const delta = chunk?.choices?.[0]?.delta?.content;
       if (typeof delta === "string" && delta) {
-        if (!firstDeltaAt) firstDeltaAt = perfNow();
         accumulated += delta;
         const visible = run.enableThinking ? accumulated : stripThinkArtifacts(accumulated);
         run.onDelta?.(visible);
       }
     },
   });
-  // Dev-only decode throughput — output tokens over decode wall-clock
-  // (first → last delta). Console only, never networked.
-  if (firstDeltaAt) {
-    logDecodeTokPerSec(estimateTokens(accumulated), (perfNow() - firstDeltaAt) / 1000, SHADOW_CORE_MODEL_ID);
-  }
   return accumulated;
 }
 
@@ -452,23 +364,15 @@ export async function generateShadowCoreChat(
     throw new Error("Shadow-Core-1.7B is not loaded yet — activate it from the model manager first.");
   }
   const instance = wllama;
-  // A real message never interleaves with the dummy warm-up on the same
-  // worker: wait out the (sub-second) warm-up first. Skipped when idle.
-  if (warmupRun) {
-    const pending = warmupRun;
-    try {
-      await pending;
-    } catch {
-      // warm-up failure is irrelevant to the real run
-    }
-  }
   patch({ state: "generating" });
-  activeRealGeneration = true;
   try {
+    const defaultMaxTokens = isShadowCoreLongFormRequest(messages)
+      ? SHADOW_CORE_LONG_FORM_MAX_TOKENS
+      : SHADOW_CORE_DEFAULT_MAX_TOKENS;
     const run = {
       enableThinking: options.thinking ?? isShadowCoreThinkingEnabled(),
       temperature: options.temperature ?? 0.1,
-      maxTokens: options.maxTokens ?? 1024,
+      maxTokens: options.maxTokens ?? defaultMaxTokens,
       signal: options.signal,
       onDelta: options.onDelta,
     };
@@ -497,7 +401,6 @@ export async function generateShadowCoreChat(
     }
     throw error;
   } finally {
-    activeRealGeneration = false;
     // If the model was unloaded mid-generation (delete button) or the engine
     // was just disposed after a fatal crash, the status is already idle —
     // do not resurrect "ready" over a nulled engine.

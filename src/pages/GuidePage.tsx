@@ -1,5 +1,6 @@
-import { Link } from "react-router-dom";
-import { ArrowRight, Check, ChevronRight, ListChecks, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, Check, ChevronRight, ListChecks, ShieldCheck, Send } from "lucide-react";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,13 @@ import {
 } from "@/lib/seo";
 import { SEO_GUIDES } from "@/content/seoGuides";
 
+const GUIDE_QUICK_PROMPTS = [
+  "Explain quantum computing simply",
+  "Help me study for my calculus exam",
+  "Write a Python script to automate CSV files",
+  "Summarize the latest AI developments",
+];
+
 /**
  * SEO/GEO/AEO guide page — one search-intent cluster per route.
  *
@@ -27,9 +35,33 @@ import { SEO_GUIDES } from "@/content/seoGuides";
  * for crawlers and slow connections.
  */
 const GuidePage = ({ guide }: { guide: string }) => {
+  const navigate = useNavigate();
+  const [guidePrompt, setGuidePrompt] = useState("");
   const g = SEO_GUIDES[guide];
   if (!g) return null;
   const meta = PAGE_SEO[g.slug];
+
+  const handleGuidePromptSubmit = () => {
+    if (!guidePrompt.trim()) return;
+
+    trackShadowTalkEvent("cta_clicked", {
+      cta_name: `guide_heron_preset_${guide.replace(/-/g, "_")}`,
+    });
+    ensureInstantSession()
+      .then(() => {
+        const encodedPrompt = encodeURIComponent(guidePrompt);
+        navigate("/chatbot?prompt=" + encodedPrompt);
+      })
+      .catch(() => {
+        // Fallback path
+        const encodedPrompt = encodeURIComponent(guidePrompt);
+        navigate("/chatbot?prompt=" + encodedPrompt);
+      });
+  };
+
+  const handleQuickPromptClick = (prompt: string) => {
+    setGuidePrompt(prompt);
+  };
 
   /**
    * Zero /auth wall: the primary CTA enters the product directly at

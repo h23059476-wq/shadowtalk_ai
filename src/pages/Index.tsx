@@ -29,7 +29,9 @@ const Footer = lazy(() => import("@/components/Footer"));
 
 const Index = () => {
   const [activeSection, setActiveSection] = useState<SectionHubTab>("services");
-  const [viewMode, setViewMode] = useState<"tabbed" | "all">("tabbed");
+  // Default to scrollable bands so product showcase, founders, pricing, and
+  // contact are all visible on scroll instead of hidden behind tabs.
+  const [viewMode, setViewMode] = useState<"tabbed" | "all">("all");
 
   useEffect(() => {
     const handleHash = () => {

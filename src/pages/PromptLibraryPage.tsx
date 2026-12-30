@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
@@ -20,8 +20,10 @@ import {
   Check,
   ChevronRight,
   Clock,
+  Cloud,
   Code2,
   Copy,
+  Cpu,
   GraduationCap,
   Handshake,
   LibraryBig,
@@ -52,6 +54,32 @@ import {
   type PromptLibraryPackMeta,
   type PromptPack,
 } from "@/data/prompt-library";
+import {
+  SHADOW_CORE_STARTER_PROMPTS,
+  countPacksByEngine,
+  getEngineTierGuidance,
+  getPackEngineTier,
+  type PromptEngineTier,
+} from "@/data/prompt-library/engineCompatibility";
+
+type EngineFilter = "all" | PromptEngineTier;
+
+function EngineBadge({ tier }: { tier: PromptEngineTier }) {
+  if (tier === "shadow-core") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+        <Cpu className="h-3 w-3" />
+        Shadow-Core
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-600 dark:text-sky-400">
+      <Cloud className="h-3 w-3" />
+      BYOK / Cloud
+    </span>
+  );
+}
 
 const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   pen: PenLine,
@@ -124,6 +152,7 @@ function PackCard({
   onOpen: (pack: PromptLibraryPackMeta) => void;
 }) {
   const Icon = categoryIcon(category.slug);
+  const tier = getPackEngineTier(pack.slug);
   return (
     <motion.button
       type="button"
@@ -136,13 +165,16 @@ function PackCard({
       onClick={() => onOpen(pack)}
       className="group flex h-full flex-col rounded-2xl border border-border bg-card p-5 text-left shadow-sm transition-colors hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-2">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <Icon className="h-5 w-5" />
         </span>
-        <span className="rounded-full border border-border bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
-          {pack.promptCount} prompts
-        </span>
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <EngineBadge tier={tier} />
+          <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+            {pack.promptCount}
+          </span>
+        </div>
       </div>
       <h3 className="mt-3.5 text-[15px] font-semibold leading-snug text-foreground">
         {pack.title}
@@ -184,6 +216,7 @@ function PackDetail({
   const [query, setQuery] = useState("");
   const [visible, setVisible] = useState(24);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const tier = getPackEngineTier(meta.slug);
 
   useEffect(() => {
     let alive = true;
@@ -239,12 +272,25 @@ function PackDetail({
         {/* header */}
         <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
           <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold text-foreground">{meta.title}</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-lg font-semibold text-foreground">{meta.title}</h2>
+              <EngineBadge tier={tier} />
+            </div>
             <p className="mt-0.5 line-clamp-2 text-[13px] text-muted-foreground">
               {meta.description}
             </p>
             <p className="mt-1.5 text-xs font-medium text-primary">
               {meta.promptCount} verified prompts
+            </p>
+            <p
+              className={cn(
+                "mt-2 rounded-lg border px-2.5 py-1.5 text-[11.5px] leading-snug",
+                tier === "shadow-core"
+                  ? "border-emerald-500/25 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300"
+                  : "border-sky-500/25 bg-sky-500/5 text-sky-700 dark:text-sky-300",
+              )}
+            >
+              {getEngineTierGuidance(tier)}
             </p>
           </div>
           <Button
@@ -345,15 +391,49 @@ function PackDetail({
 }
 
 export default function PromptLibraryPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialEngine = searchParams.get("engine");
+  const [engine, setEngine] = useState<EngineFilter>(
+    initialEngine === "shadow-core" || initialEngine === "byok" ? initialEngine : "all",
+  );
   const [category, setCategory] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [openPack, setOpenPack] = useState<PromptLibraryPackMeta | null>(null);
+  const [copiedStarterId, setCopiedStarterId] = useState<string | null>(null);
   const prefill = usePromptPrefill();
+
+  const engineCounts = useMemo(() => countPacksByEngine(PROMPT_LIBRARY_PACKS), []);
+
+  const handleEngineChange = (next: EngineFilter) => {
+    setEngine(next);
+    setCategory(null);
+    const params = new URLSearchParams(searchParams);
+    if (next === "all") params.delete("engine");
+    else params.set("engine", next);
+    setSearchParams(params, { replace: true });
+  };
+
+  const enginePacks = useMemo(
+    () =>
+      engine === "all"
+        ? PROMPT_LIBRARY_PACKS
+        : PROMPT_LIBRARY_PACKS.filter((p) => getPackEngineTier(p.slug) === engine),
+    [engine],
+  );
+
+  const categoriesForEngine = useMemo(
+    () =>
+      PROMPT_LIBRARY_CATEGORIES.map((c) => ({
+        ...c,
+        filteredCount: enginePacks.filter((p) => p.categorySlug === c.slug).length,
+      })).filter((c) => c.filteredCount > 0),
+    [enginePacks],
+  );
 
   const visiblePacks = useMemo(() => {
     let packs = category
-      ? PROMPT_LIBRARY_PACKS.filter((p) => p.categorySlug === category)
-      : PROMPT_LIBRARY_PACKS;
+      ? enginePacks.filter((p) => p.categorySlug === category)
+      : enginePacks;
     const q = query.trim().toLowerCase();
     if (q) {
       packs = packs.filter(
@@ -364,7 +444,13 @@ export default function PromptLibraryPage() {
       );
     }
     return packs;
-  }, [category, query]);
+  }, [enginePacks, category, query]);
+
+  const handleCopyStarter = async (id: string, text: string) => {
+    await copyText(text);
+    setCopiedStarterId(id);
+    window.setTimeout(() => setCopiedStarterId(null), 1500);
+  };
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -456,6 +542,56 @@ export default function PromptLibraryPage() {
 
         {/* controls */}
         <section className="sticky top-14 z-30 -mx-4 border-y border-border bg-background/90 px-4 py-3 backdrop-blur">
+          {/* engine split: Shadow-Core (on-device) vs BYOK (cloud) */}
+          <div className="mx-auto mb-3 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleEngineChange("all")}
+              aria-pressed={engine === "all"}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors",
+                engine === "all"
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border bg-card text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <LibraryBig className="h-3.5 w-3.5" />
+              All Packs ({PROMPT_LIBRARY_TOTALS.packs})
+            </button>
+            <button
+              type="button"
+              onClick={() => handleEngineChange("shadow-core")}
+              aria-pressed={engine === "shadow-core"}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors",
+                engine === "shadow-core"
+                  ? "border-emerald-500 bg-emerald-500 text-white"
+                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400",
+              )}
+            >
+              <Cpu className="h-3.5 w-3.5" />
+              Shadow-Core · On-Device ({engineCounts.shadowCore})
+            </button>
+            <button
+              type="button"
+              onClick={() => handleEngineChange("byok")}
+              aria-pressed={engine === "byok"}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-colors",
+                engine === "byok"
+                  ? "border-sky-500 bg-sky-500 text-white"
+                  : "border-sky-500/30 bg-sky-500/10 text-sky-600 hover:bg-sky-500/20 dark:text-sky-400",
+              )}
+            >
+              <Cloud className="h-3.5 w-3.5" />
+              BYOK · Cloud ({engineCounts.byok})
+            </button>
+          </div>
+          {engine !== "all" && (
+            <p className="mx-auto mb-3 max-w-2xl text-center text-xs text-muted-foreground">
+              {getEngineTierGuidance(engine)}
+            </p>
+          )}
           <div className="relative mx-auto max-w-md">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -477,9 +613,9 @@ export default function PromptLibraryPage() {
                   : "border-border bg-card text-muted-foreground hover:text-foreground",
               )}
             >
-              All ({PROMPT_LIBRARY_TOTALS.packs})
+              All ({enginePacks.length})
             </button>
-            {PROMPT_LIBRARY_CATEGORIES.map((c) => (
+            {categoriesForEngine.map((c) => (
               <button
                 key={c.slug}
                 type="button"
@@ -491,11 +627,70 @@ export default function PromptLibraryPage() {
                     : "border-border bg-card text-muted-foreground hover:text-foreground",
                 )}
               >
-                {c.name} ({c.packs.length})
+                {c.name} ({c.filteredCount})
               </button>
             ))}
           </div>
         </section>
+
+        {/* curated starter prompts for Shadow-Core */}
+        {engine === "shadow-core" && (
+          <section className="mt-6 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                  <Cpu className="h-4 w-4 text-emerald-500" />
+                  Best Prompts for Shadow-Core-1.7B (Offline)
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Tuned for what the local 1.7B model was actually trained on: charts/diagrams/infographics, mission plans, short snippet Q&amp;A, and brief drafts.
+                </p>
+              </div>
+              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                {SHADOW_CORE_STARTER_PROMPTS.length} quick-start prompts
+              </span>
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {SHADOW_CORE_STARTER_PROMPTS.map((sp) => (
+                <div
+                  key={sp.id}
+                  className="flex flex-col rounded-xl border border-border bg-card p-3.5 shadow-sm"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
+                      {sp.group}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        aria-label="Copy prompt"
+                        onClick={() => handleCopyStarter(sp.id, sp.text)}
+                      >
+                        {copiedStarterId === sp.id ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-500" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="h-7 gap-1 px-2 text-[11px]"
+                        onClick={() => prefill(sp.text)}
+                      >
+                        <MessageSquare className="h-3 w-3" />
+                        Use
+                      </Button>
+                    </div>
+                  </div>
+                  <h3 className="mt-1 text-xs font-semibold text-foreground">{sp.title}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{sp.text}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* pack grid */}
         <section className="mt-6">

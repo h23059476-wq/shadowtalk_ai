@@ -23,9 +23,9 @@ export function hasChattedBefore(): boolean {
   }
 }
 
-/** Landing page is shown to all anonymous visitors so they remember value. */
+/** Returning visitors who already chatted skip the landing page straight into /chatbot. */
 export function shouldSkipLandingForReturnVisitor(): boolean {
-  return false;
+  return hasChattedBefore();
 }
 
 export function isChatSessionActive(): boolean {

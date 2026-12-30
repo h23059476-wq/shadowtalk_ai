@@ -155,8 +155,13 @@ export function useLocalChatModels(menuOpen: boolean, uid?: string) {
   const selectedLocalModel: LocalChatModelOption | null = localPreferred
     ? (() => {
         const scActive = scStatus.state === "ready" || scStatus.state === "generating";
+        const legacyLoaded = localInferenceEngine.isLoaded();
+        // Only name the legacy MLC model when it is actually loaded; when
+        // Shadow-Core is idle/disposed (e.g. after a fatal-abort self-heal),
+        // keep naming the single-model catalog entry instead of falling back
+        // to the legacy default ("ShadowTalk Local - Lite").
         const def = resolvePrimaryLocalModel(
-          scActive ? SHADOW_CORE_MODEL_ID : engineModelId,
+          scActive || !legacyLoaded ? SHADOW_CORE_MODEL_ID : engineModelId,
         );
         if (!def) return null;
         const option = options.find((o) => o.id === def.id);

@@ -42,10 +42,9 @@ import { inferDocumentTypeFromMessage } from "@/lib/kimiDocumentGeneration";
 
 
 
-import { streamCloudChat, isCloudChatConfigured, shouldEscalateToCloud, fitMessagesToLocal, prepareLocalMessages, type CloudChatMessage, type CloudChatResult } from "@/lib/cloudChat";
+import { streamCloudChat, isCloudChatConfigured, shouldEscalateToCloud, fitMessagesToLocal, type CloudChatMessage, type CloudChatResult } from "@/lib/cloudChat";
 import { SHADOW_CORE_MODEL_ID, type ShadowCoreChatMessage } from "@/ai/shadowCoreModel";
-import { buildChatSystemPrompt, buildChatSystemPromptParts } from "@/lib/shadowTalkPersona";
-import { logTtftMs, logVaultCommitMs, perfNow } from "@/lib/perf/localPerf";
+import { buildChatSystemPrompt } from "@/lib/shadowTalkPersona";
 import { loadAiAccessMode, saveAiAccessMode, getPreferLocal } from "@/lib/aiAccessMode";
 
 import { ChatEmptyState } from "@/components/chat/ChatEmptyState";
@@ -1079,23 +1078,6 @@ const ChatbotPage = () => {
     return localId;
   };
 
-  // === Opt-1 (PWA perf): in-memory streaming buffer + one vault commit ===
-  // The streamed reply accumulates in `assistantContent` (plain memory — the
-  // active decrypted conversation stays in memory while open) and is
-  // encrypted + persisted ONCE when the turn completes. The streaming loop
-  // never touches IndexedDB. `partialSaveRef` carries that buffer across the
-  // flush paths: a tab hidden/closed MID-STREAM triggers the safety flush
-  // (see the visibilitychange/pagehide effect below) which inserts a partial
-  // row; the final commit then UPDATES that row instead of inserting a
-  // second one — exactly one row per assistant turn.
-  const partialSaveRef = useRef<{
-    conversationId: string;
-    getContent: () => string;
-    modelUsed?: string;
-    rowId: string | null;
-    flushed: boolean;
-  } | null>(null);
-
   const resolveConversationId = async (): Promise<string> => {
     if (currentConversationId) return currentConversationId;
     const hasRealUser = user && !isAnonymous;
@@ -1123,7 +1105,6 @@ const ChatbotPage = () => {
     // Skip saving for guest conversations (no user account)
     if (isGuestConversationId(conversationId)) return null;
 
-    const vaultStart = perfNow();
     try {
       const contentToSave = await chatPrivate.wrapForStorage(content);
       // Strict encrypt-or-null: while private mode is engaged, a failed
@@ -1157,10 +1138,6 @@ const ChatbotPage = () => {
         console.error("[chat] message insert FAILED:", insertError?.message || insertError);
         if (isPermissionDeniedError(insertError)) setPersistenceBlocked(true);
       }
-
-      // Opt-7 dev-only vault-commit timing — encrypt + persistence write.
-      // Console only, never networked.
-      logVaultCommitMs(perfNow() - vaultStart, contentToSave !== content, role);
       
       // Title the conversation from the first user message. The previous
       // guard (messages.length <= 1) was never true after the welcome
@@ -1188,96 +1165,6 @@ const ChatbotPage = () => {
       return null;
     }
   };
-
-  /**
-   * Opt-1: update the row the safety flush already inserted (tab hidden or
-   * closed mid-stream). Same encrypt-or-null gate as saveMessage — a failed
-   * encryption in private mode must NEVER persist plaintext.
-   */
-  const updateSavedMessageRow = async (
-    rowId: string,
-    content: string,
-    metadata: ChatMessageMetadata | null,
-  ) => {
-    try {
-      const contentToSave = await chatPrivate.wrapForStorage(content);
-      if (contentToSave === null) {
-        console.warn("[chat] private-mode encryption failed — partial row left as-is");
-        return;
-      }
-      const metadataToSave = await encodeMessageMetadata(metadata, (plain) =>
-        chatPrivate.wrapForStorage(plain),
-      );
-      await backend.from("messages").update({
-        content: contentToSave,
-        ...(metadataToSave ? { metadata: metadataToSave } : {}),
-      }).eq("id", rowId);
-    } catch (err: any) {
-      console.warn("[chat] partial-row update failed:", err?.message || err);
-    }
-  };
-
-  /**
-   * Opt-1: the single vault commit for an assistant turn. The streamed reply
-   * lived in the in-memory buffer (`partialSaveRef`) while generating; this
-   * runs ONCE after generation completes. When the visibilitychange/pagehide
-   * safety flush already inserted a partial row, that row is UPDATED with
-   * the final content + metadata — never a duplicate row.
-   */
-  const commitAssistantMessage = async (
-    content: string,
-    conversationId: string,
-    metadata?: ChatMessageMetadata | null,
-  ) => {
-    if (!content) return;
-    const pending = partialSaveRef.current;
-    partialSaveRef.current = null;
-    if (pending && pending.rowId && pending.conversationId === conversationId) {
-      await updateSavedMessageRow(pending.rowId, content, metadata ?? null);
-      return;
-    }
-    await saveMessage(content, "assistant", conversationId, metadata);
-  };
-
-  // Latest-handle ref for the safety flush: visibilitychange/pagehide fire
-  // with the FIRST render's closures, so route them through the current
-  // one (same pattern as sendLatestRef below).
-  const saveMessageLatestRef = useRef(saveMessage);
-  useEffect(() => {
-    saveMessageLatestRef.current = saveMessage;
-  });
-
-  // Opt-1 safety flush: a tab backgrounded (mobile lock, app switch) or
-  // closed MID-STREAM must not silently lose the partial reply — it was
-  // never persisted while streaming (by design). One-shot per turn: the row
-  // id lands back in partialSaveRef so the final commit updates it.
-  useEffect(() => {
-    const flushPartialAssistant = () => {
-      const pending = partialSaveRef.current;
-      if (!pending || pending.flushed) return;
-      const content = pending.getContent().trim();
-      if (!content) return;
-      pending.flushed = true;
-      void saveMessageLatestRef
-        .current(content, "assistant", pending.conversationId, buildMessageMetadata({
-          source: "local",
-          ...(pending.modelUsed ? { modelUsed: pending.modelUsed } : {}),
-        }))
-        .then((row) => {
-          if (row?.id) pending.rowId = row.id;
-        })
-        .catch(() => {});
-    };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "hidden") flushPartialAssistant();
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    window.addEventListener("pagehide", flushPartialAssistant);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      window.removeEventListener("pagehide", flushPartialAssistant);
-    };
-  }, []);
 
   /** Engage private mode for the current (or newly ensured) conversation. */
   const startPrivateModeForCurrentConversation = async () => {
@@ -1536,12 +1423,6 @@ const ChatbotPage = () => {
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
-      // Opt-1: fresh in-memory streaming buffer per turn. TTFT baseline
-      // (send → first visible token) starts here, before any warm-up/RAG
-      // work — it measures what the user actually experiences.
-      partialSaveRef.current = null;
-      const perfSendAt = perfNow();
-
       let augmented = chatMessages;
       const lastUserMsg = [...chatMessages].reverse().find((m) => m.role === "user");
       const lastUser =
@@ -1676,11 +1557,6 @@ Structure and Content Guidelines:
 
       const aiMessageId = (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); }));
       let assistantContent = "";
-
-      // Opt-1: the streamed reply accumulates here in memory; the vault
-      // commit happens once at the end (commitAssistantMessage), with the
-      // visibilitychange/pagehide flush as the crash/closing safety net.
-      partialSaveRef.current = { conversationId, getContent: () => assistantContent, rowId: null, flushed: false };
 
       // SPEED: coalesce setMessages calls to one per frame so streaming
       // doesn't trigger a full React reconcile on every SSE chunk.
@@ -1838,42 +1714,6 @@ Structure and Content Guidelines:
         console.info("[chat] prefer-local: task exceeds on-device scope — cloud tier or fitted local fallback");
       }
       if (preferLocal && !shouldEscalateToCloud(cloudMessages)) {
-        // Opt-4 (PWA perf): KV-cache-friendly local payload.
-        //  - ONE static system prompt (persona + format rules + mode) that is
-        //    byte-identical every turn — with `cache_prompt: true` llama.cpp
-        //    reuses the whole system + history prefix across turns.
-        //  - Turn-scoped context (date, memory, RAG snippets, doc/twin
-        //    directives) moves into the NEWEST USER TURN: the date + memory
-        //    block come from the prompt-parts split below, and every system
-        //    message still present in trimmedRouterMessages (RAG block,
-        //    per-user memory, doc/twin directives, compaction summaries) is
-        //    re-attached to the user turn by prepareLocalMessages — so a
-        //    memory update or a fresh retrieval never busts the prefix.
-        //  - prepareLocalMessages also applies the 8-turn sliding window;
-        //    fitMessagesToLocal afterwards caps the char budget.
-        const promptParts = buildChatSystemPromptParts({ personality, businessMemory });
-        const localModePrompt = getModePrompt(chatMode);
-        const localStaticSystem = `${promptParts.head}\n${promptParts.tail}${localModePrompt ? `\n\n${localModePrompt}` : ""}`;
-        const localDynamic = [
-          promptParts.dateLine,
-          promptParts.memoryBlock.trimStart(),
-        ].filter(Boolean).join("\n\n");
-        const localTurnMessages = prepareLocalMessages(
-          trimmedRouterMessages as CloudChatMessage[],
-          { staticSystem: localStaticSystem, dynamicContext: localDynamic },
-        );
-        // Deterministic modes sample cold: reasoning and document output
-        // want stability (0.15); everyday chat keeps its creative 0.7.
-        const localTemperature = chatMode === "reasoning" || chatMode === "document" ? 0.15 : 0.7;
-        // Dev-only TTFT — send → first visible token (console only).
-        let ttftLogged = false;
-        const onLocalDelta = (accumulated: string) => {
-          if (!ttftLogged) {
-            ttftLogged = true;
-            logTtftMs(perfNow() - perfSendAt, { model: SHADOW_CORE_MODEL_ID });
-          }
-          pushAssistant(accumulated);
-        };
         const { localInferenceEngine, waitForLocalEngineReady } = await import("@/offline/LocalInferenceEngine");
         const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
 
@@ -1911,11 +1751,11 @@ Structure and Content Guidelines:
           let localResult: CloudChatResult;
           if (scApi.isShadowCoreLoaded()) {
             try {
-              const { content } = await scApi.generateShadowCoreChat(localTurnMessages as ShadowCoreChatMessage[], {
+              // Omit temperature so Shadow-Core uses its trained default (0.1)
+              // from generation_config.json rather than the cloud 0.7 default.
+              const { content } = await scApi.generateShadowCoreChat(cloudMessages as ShadowCoreChatMessage[], {
                 signal: controller.signal,
-                temperature: localTemperature,
-                maxTokens: 1024,
-                onDelta: onLocalDelta,
+                onDelta: (accumulated) => pushAssistant(accumulated),
               });
               localResult = { content, source: "local", modelUsed: SHADOW_CORE_MODEL_ID };
             } catch (error) {
@@ -1927,10 +1767,10 @@ Structure and Content Guidelines:
               };
             }
           } else {
-            localResult = await localInferenceEngine.generate(fitMessagesToLocal(localTurnMessages), {
+            localResult = await localInferenceEngine.generate(fitMessagesToLocal(cloudMessages), {
               signal: controller.signal,
-              temperature: localTemperature,
-              onDelta: onLocalDelta,
+              temperature: 0.7,
+              onDelta: (accumulated) => pushAssistant(accumulated),
             });
           }
 
@@ -1939,10 +1779,10 @@ Structure and Content Guidelines:
           // the Tier-1 HF worker (WASM) when its weights are already cached.
           if (localResult.error && !localResult.content) {
             const { generateHfChatFallback } = await import("@/services/modelManager");
-            const hfFallback = await generateHfChatFallback(fitMessagesToLocal(localTurnMessages), {
+            const hfFallback = await generateHfChatFallback(fitMessagesToLocal(cloudMessages), {
               signal: controller.signal,
-              temperature: localTemperature,
-              onDelta: onLocalDelta,
+              temperature: 0.7,
+              onDelta: (accumulated) => pushAssistant(accumulated),
             });
             if (hfFallback && (hfFallback.content || hfFallback.error)) localResult = hfFallback;
           }
@@ -1956,15 +1796,10 @@ Structure and Content Guidelines:
             // Partial on-device reply (output-cap trim / mid-generation
             // failure): previously the error was silently dropped and the
             // truncated text looked like a complete answer. Mirror the cloud
-            // path — show what arrived, mark it incomplete, and persist it
-            // MARKED (never as an unmarked complete reply).
+            // path — show what arrived, mark it incomplete, never persist
+            // the truncation as if it were the full reply.
             pushAssistant(`${localResult.content}\n\n_[Response interrupted — ${localResult.error}]_`);
             finalizeAssistant();
-            void commitAssistantMessage(
-              `${localResult.content}\n\n_[Response interrupted — ${localResult.error}]_`,
-              conversationId,
-              buildMessageMetadata({ source: "local", modelUsed: localResult.modelUsed }),
-            ).catch(() => {});
             toast({ title: "Response incomplete", description: localResult.error, variant: "destructive" });
           } else if (localResult.content) {
             pushAssistant(localResult.content);
@@ -1983,12 +1818,11 @@ Structure and Content Guidelines:
           // Product bookkeeping (no cloud cost tracking — local is free).
           session.recordModelCall();
           if (localResult.content && user) {
-            void commitAssistantMessage(localResult.content, conversationId, buildMessageMetadata({
+            void saveMessage(localResult.content, "assistant", conversationId, buildMessageMetadata({
               researchData: localResearchBlocks.length ? localResearchBlocks : undefined,
               source: "local",
-              modelUsed: localResult.modelUsed,
             })).catch((e) =>
-              console.warn("[chat] commit(assistant/local) failed", e),
+              console.warn("[chat] saveMessage(assistant/local) failed", e),
             );
           }
           if (localResult.content.trim().length > 0) {
@@ -2014,20 +1848,19 @@ Structure and Content Guidelines:
         // never a surprise multi-hundred-MB download.
         {
           const { generateHfChatFallback } = await import("@/services/modelManager");
-          const hfFallback = await generateHfChatFallback(fitMessagesToLocal(localTurnMessages), {
+          const hfFallback = await generateHfChatFallback(fitMessagesToLocal(cloudMessages), {
             signal: controller.signal,
-            temperature: localTemperature,
-            onDelta: onLocalDelta,
+            temperature: 0.7,
+            onDelta: (accumulated) => pushAssistant(accumulated),
           });
           if (hfFallback && !hfFallback.error && hfFallback.content) {
             pushAssistant(hfFallback.content);
             finalizeAssistant();
             session.recordModelCall();
             if (user) {
-              void commitAssistantMessage(hfFallback.content, conversationId, buildMessageMetadata({
+              void saveMessage(hfFallback.content, "assistant", conversationId, buildMessageMetadata({
                 source: "local",
-                modelUsed: hfFallback.modelUsed,
-              })).catch((e) => console.warn("[chat] commit(assistant/local) failed", e));
+              })).catch((e) => console.warn("[chat] saveMessage(assistant/local) failed", e));
             }
             if (hfFallback.content.trim().length > 0) {
               recordSuccessfulChatSession();
@@ -2096,15 +1929,9 @@ Structure and Content Guidelines:
       }
       if (cloudError && streamedContent) {
         // Mid-stream failure with partial output: show what arrived, mark it
-        // incomplete, and persist it MARKED — never as an unmarked complete
-        // reply (the interruption note is part of the persisted content).
+        // incomplete, and NEVER silently persist a truncated response.
         pushAssistant(`${streamedContent}\n\n_[Response interrupted — ${cloudError}]_`);
         finalizeAssistant();
-        void commitAssistantMessage(assistantContent, conversationId, buildMessageMetadata({
-          source: assistantSource,
-          ...(assistantModelUsed ? { modelUsed: assistantModelUsed } : {}),
-          ...(assistantProvider ? { provider: assistantProvider } : {}),
-        })).catch(() => {});
         toast({ title: "Response incomplete", description: cloudError, variant: "destructive" });
         return assistantContent || undefined;
       }
@@ -2183,11 +2010,9 @@ Structure and Content Guidelines:
       ).catch(() => {});
 
       session.recordModelCall();
-      // SPEED: don't block UI on DB write — fire and forget. This is the
-      // Opt-1 single vault commit for the cloud path (encrypt + insert once
-      // per turn; the safety flush row, if any, gets updated in place).
+      // SPEED: don't block UI on DB write — fire and forget.
       if (assistantContent && user) {
-        void commitAssistantMessage(assistantContent, conversationId, buildMessageMetadata({
+        void saveMessage(assistantContent, "assistant", conversationId, buildMessageMetadata({
           citations: resultCitations,
           researchData: researchBlocks.length ? researchBlocks : undefined,
           source: assistantSource,
@@ -2281,25 +2106,15 @@ Structure and Content Guidelines:
     setIsLoading(true);
 
     try {
-      const startTime = performance.now();
       // GA4 decoupling: regeneration re-runs a completion — it is NOT a new
       // user-submitted message (chat_message_sent lives in handleSendMessage)
-      // and NOT a new mission (mission_started fires where an agentic tool
-      // mission actually starts). The old back-to-back pair here made both
-      // events identical clones of each other in GA4.
+      // and NOT a mission (mission_started/completed/failed fire strictly
+      // around agentic tool missions below). Logging mission_failed here
+      // inflated the mission failure rate on ordinary chat retries/errors.
       await runChatCompletion(chatMessages, conversationId);
-      const endTime = performance.now();
-      const totalDuration = endTime - startTime;
-      trackShadowTalkEvent("mission_completed", { 
-        mission_id: conversationId, 
-        user_id: user?.id, 
-        duration_ms: totalDuration, 
-        success: true 
-      });
       recordAgenticWorkflow(conversationId);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
-      trackShadowTalkEvent("mission_failed", { mission_id: conversationId, user_id: user?.id, error_type: err instanceof Error ? err.message : "unknown", success: false });
       const msg = err instanceof Error ? err.message : "Regeneration failed.";
       toast({ title: "Regeneration failed", description: msg, variant: "destructive" });
     } finally {
@@ -2371,10 +2186,9 @@ Structure and Content Guidelines:
 
   // Latest-handle ref: the silent anonymous sign-in re-entering the send flow
   // must call the CURRENT render's handler (the old closure has user=null).
-  const sendLatestRef = useRef<((overrideText?: string) => Promise<void>) | null>(null);
   useEffect(() => {
     sendLatestRef.current = handleSendMessage;
-  });
+  }, []);
 
   const handleSendMessage = async (overrideText?: string) => {
     const msgContent = (overrideText ?? message).trim();
@@ -2557,9 +2371,11 @@ Structure and Content Guidelines:
         throw new Error("Could not open a conversation for this tool request.");
       }
       const toolMessageId = (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `ai-${Date.now()}`);
+      const missionStartTime = performance.now();
       // GA4: mission_started is DECOUPLED from chat_message_sent — it fires
       // only here, where a real agentic tool mission begins (image generation,
-      // web search, deep research...), never on plain chat messages.
+      // web search, deep research...), and is paired 1:1 with mission_completed
+      // or mission_failed below so failure rate reflects real tool outcomes.
       try {
         trackShadowTalkEvent("mission_started", {
           mission_id: conversationId,
@@ -2672,6 +2488,17 @@ Structure and Content Guidelines:
           researchData: toolResearchBlocks.length ? toolResearchBlocks : undefined,
           tool: toolResult.tool,
         })).catch(() => {});
+        try {
+          trackShadowTalkEvent("mission_completed", {
+            mission_id: conversationId,
+            tool_name: toolResult.tool,
+            mode: resolveChatModeForAnalytics(),
+            duration_ms: Math.round(performance.now() - missionStartTime),
+            success: true,
+          });
+        } catch {
+          /* analytics must never break the tool flow */
+        }
         recordSuccessfulChatSession();
         recordFunnelEvent("first_reply");
         markHasChatted();
@@ -2679,6 +2506,18 @@ Structure and Content Guidelines:
         return; // Don't proceed to streamCloudChat — tool handled it
       } catch (toolErr) {
         const errMsg = toolErr instanceof Error ? toolErr.message : "Tool execution failed.";
+        try {
+          trackShadowTalkEvent("mission_failed", {
+            mission_id: conversationId,
+            tool_name: toolResult.tool,
+            mode: resolveChatModeForAnalytics(),
+            duration_ms: Math.round(performance.now() - missionStartTime),
+            error_type: errMsg.slice(0, 100),
+            success: false,
+          });
+        } catch {
+          /* analytics must never break the tool flow */
+        }
         setMessages((prev) => prev.map((m) => m.id === toolMessageId ? {
           ...m,
           content: `⚠️ ${errMsg}`,

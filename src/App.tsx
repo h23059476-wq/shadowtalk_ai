@@ -129,6 +129,12 @@ const JourneyTracker = lazy(() => import("./components/JourneyTracker").then(m =
   
 const AnimatedRoutes = () => {
   const location = useLocation();
+  // Consolidate trailing-slash duplicates (e.g. /ai-chat-for-students/ -> /ai-chat-for-students)
+  // so client navigation and GA4 page_view stay on one canonical path.
+  if (location.pathname.length > 1 && location.pathname.endsWith("/")) {
+    const normalized = location.pathname.replace(/\/+$/, "") || "/";
+    return <Navigate to={{ pathname: normalized, search: location.search, hash: location.hash }} replace />;
+  }
   return (
     <Suspense fallback={<PageLoader />}>
       <AnimatePresence mode="wait">
