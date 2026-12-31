@@ -182,6 +182,8 @@ interface Message {
   citations?: Citation[];
   /** Intelligent-workspace Batch 2 — Stealth RAG context used for this reply. */
   ragContext?: { sources: Array<{ name: string; chunks: number }>; localProcessing: boolean; providerIds: string[] };
+  /** Cross-chat linking — other conversations consulted for this reply. */
+  crossChat?: { chats: number; passages: number };
   /** Intelligent-workspace Batch 1 — honest per-turn token/cost accounting. */
   tokenTelemetry?: TokenTelemetry;
   /** Batch R1 — structured research datasets captured from ```shadowdata blocks. */
@@ -615,6 +617,37 @@ const ChatbotPage = () => {
         })),
       );
       setConversations(rows.filter(r => r && r.id));
+
+      // Cross-chat linking — one-shot back-fill of PAST conversations into
+      // the on-device corpus, so existing chats are linked too. Bounded and
+      // idempotent (runs once per owner per browser); E2EE-wrapped rows are
+      // refused inside the module, never decrypted into the index.
+      void (async () => {
+        const cc = await import("@/lib/memory/crossChatMemory");
+        await cc.backfillChatMemoryIndex({
+          ownerId: user.id,
+          conversations: rows
+            .filter(r => r && r.id)
+            .map(r => ({ id: r.id, title: r.title || "Chat", createdAt: r.created_at })),
+          fetchMessages: async (cid) => {
+            const { data: msgs, error: msgErr } = await backend
+              .from("messages")
+              .select("*")
+              .eq("conversation_id", cid)
+              .eq("user_id", user.id)
+              .order("created_at", { ascending: true });
+            if (msgErr || !msgs) return [];
+            return (msgs as Array<Record<string, unknown>>).map(m => ({
+              id: String(m.id ?? ""),
+              role: typeof m.role === "string" ? m.role : undefined,
+              content: typeof m.content === "string" ? m.content : "",
+              createdAt: typeof m.created_at === "string" ? m.created_at : undefined,
+            }));
+          },
+          isPrivateActive: () => chatPrivate.active,
+        });
+      })().catch((e) => console.warn("[cross-chat memory] back-fill failed (non-fatal)", e));
+
       const active = rows.filter(
         (c) => c && c.id && !isConversationArchived(c.id, c.archived_at, guestArchivedIds),
       );
@@ -771,6 +804,11 @@ const ChatbotPage = () => {
     if (isGuestConversationId(conversationId)) {
       setConversations((prev) => prev.filter((c) => c.id !== conversationId));
       if (currentConversationId === conversationId) resetToNewChat();
+      // Cross-chat linking: drop the deleted conversation from the corpus so
+      // it can no longer be recalled into other chats.
+      void import("@/lib/memory/crossChatMemory")
+        .then((m) => m.deleteConversationMemory(GUEST_LOCAL_UID, conversationId))
+        .catch(() => {});
       return;
     }
 
@@ -786,6 +824,12 @@ const ChatbotPage = () => {
       toast({ title: "Delete failed", description: error.message, variant: "destructive" });
       return;
     }
+
+    // Cross-chat linking: remove the conversation's passages from the
+    // on-device corpus (deleted chats must never surface as memory).
+    void import("@/lib/memory/crossChatMemory")
+      .then((m) => m.deleteConversationMemory(user.id, conversationId))
+      .catch(() => {});
 
     const wasActive = currentConversationId === conversationId;
     setConversations((prev) => {
@@ -905,6 +949,12 @@ const ChatbotPage = () => {
     // Delete messages first (orphaned messages are useless without conversations).
     // Errors here are non-fatal — we still want to delete the conversations.
     await backend.from("messages").delete().eq("user_id", user.id).catch(() => {});
+
+    // Cross-chat linking: clearing all chats clears the whole on-device
+    // corpus too (and the back-fill flag, so a future back-fill starts fresh).
+    void import("@/lib/memory/crossChatMemory")
+      .then((m) => m.deleteAllChatMemory(user.id))
+      .catch(() => {});
 
     // Try the batch delete. If it fails (often due to legacy docs with missing
     // user_id failing the Firestore delete rule), fall back to per-doc delete
@@ -1542,6 +1592,16 @@ const ChatbotPage = () => {
     [user, resolveConversationId, isGuestConversationId],
   );
 
+  // Cross-chat linking — resolved titles for citation labels. Kept in a ref
+  // so the turn-commit path can cite the source chat without re-rendering
+  // runChatCompletion's dependency list.
+  const conversationTitlesRef = useRef<Map<string, string>>(new Map());
+  useEffect(() => {
+    const map = new Map<string, string>();
+    for (const c of conversations) map.set(c.id, c.title);
+    conversationTitlesRef.current = map;
+  }, [conversations]);
+
   const runChatCompletion = useCallback(
     async (
       chatMessages: ChatCompletionMessage[],
@@ -1616,6 +1676,32 @@ const ChatbotPage = () => {
         } catch (error) {
           // Retrieval must never break chat.
           console.warn("[rag] retrieval failed (non-fatal)", error);
+        }
+      }
+
+      // Cross-chat linking: recall relevant passages from ALL of the user's
+      // OTHER conversations and inject them as one system block. The offline
+      // model then answers with context from every linked chat, not just the
+      // current thread (the block reaches the local payload through
+      // prepareLocalMessages' system-block folding and the cloud payload as
+      // a system message). Privacy: skipped entirely while private mode is
+      // active; the corpus is on-device and lexical (zero network). One
+      // passage per conversation keeps several chats represented.
+      let crossChatMemory: { chats: number; passages: number } | null = null;
+      if (!chatPrivate.active && lastUser.length >= 3) {
+        try {
+          const cc = await import("@/lib/memory/crossChatMemory");
+          const recalled = await cc.recallCrossChat(lastUser, {
+            ownerId: user?.id ?? GUEST_LOCAL_UID,
+            excludeConversationId: conversationId,
+          });
+          if (recalled) {
+            augmented = [{ role: "system", content: recalled.block }, ...augmented];
+            crossChatMemory = { chats: recalled.chats, passages: recalled.passages };
+          }
+        } catch (error) {
+          // Linking must never break chat either.
+          console.warn("[cross-chat memory] recall failed (non-fatal)", error);
         }
       }
 
@@ -2181,7 +2267,7 @@ Structure and Content Guidelines:
         },
       };
       setMessages((prev) => prev.map((m) =>
-        m.id === aiMessageId ? { ...m, tokenTelemetry, ...(ragContext ? { ragContext } : {}) } : m,
+        m.id === aiMessageId ? { ...m, tokenTelemetry, ...(ragContext ? { ragContext } : {}), ...(crossChatMemory ? { crossChat: crossChatMemory } : {}) } : m,
       ));
 
       // Production pass: memory reflection now runs for REAL — local
@@ -2214,11 +2300,31 @@ Structure and Content Guidelines:
           provider: assistantProvider,
           tokenTelemetry,
           ...(ragContext ? { rag: ragContext } : {}),
+          ...(crossChatMemory ? { crossChat: crossChatMemory } : {}),
         })).then(() => {
           logVaultCommitMs(perfNow() - commitT0, !!chatPrivate.active, "assistant");
         }).catch((e) =>
           console.warn("[chat] commitAssistantMessage(assistant) failed", e),
         );
+      }
+
+      // Cross-chat linking — index the committed turn so every future turn
+      // (in ANY conversation, including the offline model's path) can recall
+      // it. Fire-and-forget, non-fatal; skipped in private mode (E2EE content
+      // must never reach the plaintext corpus) and the module itself refuses
+      // wrapped text as defense in depth. Guests index under the guest owner
+      // slot, so conversations link within the session too.
+      if (!chatPrivate.active && (lastUser || assistantContent)) {
+        void (async () => {
+          const cc = await import("@/lib/memory/crossChatMemory");
+          await cc.indexConversationTurn({
+            ownerId: user?.id ?? GUEST_LOCAL_UID,
+            conversationId,
+            conversationTitle: conversationTitlesRef.current.get(conversationId) ?? "Chat",
+            userText: lastUser,
+            assistantText: assistantContent,
+          });
+        })().catch((e) => console.warn("[cross-chat memory] index failed (non-fatal)", e));
       }
       if (assistantContent.trim().length > 0) {
         recordSuccessfulChatSession();

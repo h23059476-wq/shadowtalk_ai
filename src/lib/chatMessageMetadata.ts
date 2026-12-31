@@ -35,6 +35,25 @@ export interface ChatMessageMetadata {
   tokenTelemetry?: TokenTelemetry;
   /** Intelligent-workspace Batch 2 — retrieved document context for this reply. */
   rag?: RagContextInfo;
+  /** Cross-chat linking — other conversations consulted for this reply. */
+  crossChat?: CrossChatMemoryInfo;
+}
+
+/** Cross-chat memory provenance for an assistant reply. */
+export interface CrossChatMemoryInfo {
+  /** Distinct OTHER conversations that contributed passages. */
+  chats: number;
+  /** Passages injected as the [Cross-chat memory] block. */
+  passages: number;
+}
+
+function isValidCrossChatMemory(value: unknown): value is CrossChatMemoryInfo {
+  if (typeof value !== "object" || value === null) return false;
+  const c = value as CrossChatMemoryInfo;
+  return (
+    typeof c.chats === "number" && Number.isFinite(c.chats) && c.chats >= 0 &&
+    typeof c.passages === "number" && Number.isFinite(c.passages) && c.passages >= 0
+  );
 }
 
 /** Stealth RAG provenance for an assistant reply. */
@@ -125,6 +144,10 @@ export function buildMessageMetadata(
   if (parts.rag && isValidRagContext(parts.rag)) {
     cleaned.rag = parts.rag;
   }
+  // Cross-chat linking — provenance of the linked-conversation recall.
+  if (parts.crossChat && isValidCrossChatMemory(parts.crossChat)) {
+    cleaned.crossChat = parts.crossChat;
+  }
   return Object.keys(cleaned).length > 0 ? cleaned : null;
 }
 
@@ -188,6 +211,7 @@ export async function decodeMessageMetadata(
     tool: typeof meta.tool === "string" ? meta.tool : undefined,
     tokenTelemetry: isValidTokenTelemetry(meta.tokenTelemetry) ? meta.tokenTelemetry : undefined,
     rag: isValidRagContext(meta.rag) ? meta.rag : undefined,
+    crossChat: isValidCrossChatMemory(meta.crossChat) ? meta.crossChat : undefined,
   });
   return cleaned;
 }
