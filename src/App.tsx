@@ -9,6 +9,7 @@ import { BrowserRouter, Routes, Route, useLocation, Navigate } from "react-route
 import { AnimatePresence } from "framer-motion";
 import { PageTransition } from "@/components/PageTransition";
 import { PageLoader } from "@/components/PageLoader";
+import { CrossOriginIsolationGate } from "@/components/CrossOriginIsolationGate";
 import { SiteMotionProvider } from "@/components/motion/SiteMotionProvider";
 import SitePageShell from "@/components/motion/SitePageShell";
 import GlobalScrollReveal from "@/components/motion/GlobalScrollReveal";
@@ -147,7 +148,7 @@ const AnimatedRoutes = () => {
           <Route path="/auth/hf/callback" element={<Suspense fallback={<PageLoader />}><HfAuthCallbackPage /></Suspense>} />
           
           {/* Core App Routes */}
-          <Route path="/chatbot" element={<Suspense fallback={<PageLoader />}><ChatbotPage /></Suspense>} />
+          <Route path="/chatbot" element={<Suspense fallback={<PageLoader />}><CrossOriginIsolationGate><ChatbotPage /></CrossOriginIsolationGate></Suspense>} />
           <Route path="/prompt-library" element={<Suspense fallback={<PageLoader />}><PageTransition><PromptLibraryPage /></PageTransition></Suspense>} />
           <Route path="/themes" element={<Suspense fallback={<PageLoader />}><PageTransition><AppearanceStudioPage /></PageTransition></Suspense>} />
           <Route path="/profile" element={<PageTransition><ProfilePage /></PageTransition>} />

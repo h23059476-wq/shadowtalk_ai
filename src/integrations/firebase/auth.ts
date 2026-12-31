@@ -381,6 +381,23 @@ export function createAuthAdapter() {
         // handoff is handled by onAuthStateChange + useOAuthReturnHandoff.
         let cred: UserCredential;
         try {
+          // COOP-ISOLATED DOCUMENTS (e.g. /chatbot — cross-origin isolation is
+          // what lets wllama multi-thread the offline model, see
+          // CrossOriginIsolationGate): isolation severs the opener
+          // relationship, so an OAuth popup would open but its credential
+          // postMessage can NEVER reach this page — the user signs in inside
+          // the popup and then hits a misleading "popup-closed-by-user".
+          // signInWithRedirect is a full-page navigation and needs no opener
+          // at all, so it is the CORRECT first choice here; its return
+          // handoff is the same onAuthStateChange + useOAuthReturnHandoff
+          // flow the popup-unavailable fallback below relies on.
+          if (typeof window !== "undefined" && window.crossOriginIsolated === true) {
+            await signInWithRedirect(fbAuth(), p);
+            return {
+              data: { provider, url: window.location.href, user: null, session: null },
+              error: null,
+            };
+          }
           cred = await signInWithPopup(fbAuth(), p);
         } catch (popupError: any) {
           const code: string = popupError?.code || '';

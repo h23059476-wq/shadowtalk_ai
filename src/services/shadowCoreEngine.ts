@@ -37,7 +37,7 @@ import {
   type ShadowCoreChatMessage,
 } from "@/ai/shadowCoreModel";
 import { isShadowCoreThinkingEnabled } from "@/lib/shadowCoreThinking";
-import { logColdLoadMs, logDecodeTokPerSec, perfNow } from "@/lib/perf/localPerf";
+import { logColdLoadMs, logDecodeTokPerSec, logInferenceMode, perfNow } from "@/lib/perf/localPerf";
 
 export { SHADOW_CORE_MODEL_ID };
 
@@ -258,6 +258,20 @@ export async function loadShadowCore(
       await instance.loadModelFromUrl(healed, loadOptions);
     }
     patch({ state: "ready", progress: 1, error: null });
+    // Opt-7 (dev-only): threading visibility — a non-isolated document forces
+    // wllama to n_threads: 1, the #1 cause of "offline replies take minutes".
+    // CrossOriginIsolationGate hard-reloads SPA entries into /chatbot so this
+    // normally logs multiThread=true; false here points at the COOP/COEP
+    // headers (firebase.json / public/_headers / vite.config.ts).
+    try {
+      logInferenceMode({
+        multiThread: instance.isMultithread(),
+        threads: instance.getNumThreads(),
+        crossOriginIsolated: typeof window !== "undefined" ? window.crossOriginIsolated === true : false,
+      });
+    } catch {
+      // engine internals unavailable (partial load) — never break readiness
+    }
     // Opt-7 (dev-only, zero network): first-activation load duration.
     if (!coldLoadLogged) {
       coldLoadLogged = true;

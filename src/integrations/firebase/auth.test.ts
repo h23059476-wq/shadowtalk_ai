@@ -58,6 +58,12 @@ import type { Mock } from "vitest";
 const PENDING_KEY = "shadowtalk_auth_redirect_pending";
 const RETURN_KEY = "shadowtalk_oauth_return_destination";
 
+// happy-dom does not emulate crossOriginIsolated — pin it per test so the
+// popup-first vs redirect-first branch is always explicit.
+const setIsolated = (value: boolean) => {
+  Object.defineProperty(window, "crossOriginIsolated", { configurable: true, value });
+};
+
 const mockFbUser = () => ({
   uid: "u1",
   email: "person@example.test",
@@ -79,6 +85,7 @@ describe("Firebase auth adapter", () => {
     vi.unstubAllGlobals();
     sdk.functionsBaseUrl = "";
     window.sessionStorage.clear();
+    setIsolated(false);
     (onAuthStateChanged as unknown as Mock).mockImplementation(() => () => {});
     // Default: every credential reports as a RETURNING user — sign-up funnel
     // tests override per-call with mockReturnValueOnce({ isNewUser: true }).
@@ -249,6 +256,40 @@ describe("Firebase auth adapter", () => {
     const result = await adapter.signInWithOAuth({ provider: "google" });
     expect(result.error).not.toBeNull();
     expect(window.sessionStorage.getItem(PENDING_KEY)).toBeNull();
+  });
+
+  it("goes straight to signInWithRedirect on a cross-origin-isolated document (popups cannot postMessage back)", async () => {
+    const adapter = createAuthAdapter();
+    setIsolated(true);
+    try {
+      const result = await adapter.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: "https://example.org/chatbot?q=hello" },
+      });
+
+      expect(result.error).toBeNull();
+      expect(sdk.signInWithRedirect).toHaveBeenCalledTimes(1);
+      expect(sdk.signInWithPopup).not.toHaveBeenCalled();
+      expect(result.data?.user).toBeNull();
+      // The browser is about to leave for Google — the return handoff state
+      // must survive so the redirect back can navigate to the destination.
+      expect(window.sessionStorage.getItem(RETURN_KEY)).toBe("https://example.org/chatbot?q=hello");
+      expect(Number(window.sessionStorage.getItem(PENDING_KEY))).toBeGreaterThan(0);
+    } finally {
+      setIsolated(false);
+    }
+  });
+
+  it("keeps popup-first sign-in when the document is not cross-origin isolated", async () => {
+    const adapter = createAuthAdapter();
+    setIsolated(false);
+    sdk.signInWithPopup.mockResolvedValueOnce({ user: mockFbUser() });
+
+    const result = await adapter.signInWithOAuth({ provider: "google" });
+
+    expect(result.error).toBeNull();
+    expect(sdk.signInWithPopup).toHaveBeenCalledTimes(1);
+    expect(sdk.signInWithRedirect).not.toHaveBeenCalled();
   });
 
   it("clears the pending flag and fires SIGNED_IN when the redirect result has a user", async () => {

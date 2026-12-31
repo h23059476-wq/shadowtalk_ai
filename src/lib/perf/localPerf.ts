@@ -20,7 +20,7 @@
  * sees the logs.
  */
 
-type PerfLabel = "coldLoad" | "ttft" | "decode" | "vaultCommit";
+type PerfLabel = "coldLoad" | "ttft" | "decode" | "vaultCommit" | "inferMode";
 
 const STORAGE_FLAG = "shadowtalk.perf";
 
@@ -91,4 +91,17 @@ export function logDecodeTokPerSec(tokens: number, seconds: number, model?: stri
 /** vaultCommitMs — the post-turn encrypt + persistence write. */
 export function logVaultCommitMs(ms: number, encrypted: boolean, role?: string): void {
   log("vaultCommit", `${Math.round(ms)}ms (encrypted=${encrypted}${role ? `, role=${role}` : ""})`);
+}
+
+/**
+ * inferMode — wllama threading + document isolation for one engine load.
+ *
+ * The #1 cause of "offline replies take minutes" is a non-cross-origin-
+ * isolated document: wllama then forces n_threads = 1 (its SharedArrayBuffer
+ * probe throws without isolation). This log makes that state visible with
+ * the perf debug flag — `multiThread: false` here points straight at the
+ * COOP/COEP headers (CrossOriginIsolationGate covers the common SPA paths).
+ */
+export function logInferenceMode(detail: Record<string, number | string | boolean>): void {
+  log("inferMode", JSON.stringify(detail));
 }
