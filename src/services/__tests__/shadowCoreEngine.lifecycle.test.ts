@@ -78,8 +78,10 @@ import {
 } from "@/services/shadowCoreEngine";
 import { SHADOW_CORE_GGUF_BYTES } from "@/ai/shadowCoreModel";
 
-const SC_BASENAME = "Shadow-Core-1.7B-Q4_K_M.gguf";
+const SC_BASENAME = "shadow-core-1.7b-q4_k_m.gguf";
 const GB = SHADOW_CORE_GGUF_BYTES;
+/** Exact size of the pre-recreation GGUF — dead path, must always be swept. */
+const LEGACY_GGUF_BYTES = 1_099_633_440;
 
 function currentInstance() {
   const instance = h.instances.at(-1);
@@ -115,9 +117,24 @@ describe("isShadowCoreCached — cache size integrity gate", () => {
     await expect(isShadowCoreCached()).resolves.toBe(false);
   });
 
+  it("rejects legacy pre-recreation cache entries (dead-path name and/or stale size)", async () => {
+    // The Hub repo was deleted and recreated: same slug, re-exported weights
+    // (new byte size) at a new root-level lowercase path. Entries written by
+    // OLD builds — the old gguf/ subfolder name, or the new name carrying
+    // the old 1,099,633,440-byte file — must all read as NOT installed (the
+    // exact-size gate), while still being sweepable by deleteShadowCoreCache.
+    h.cacheEntries = [
+      { name: "d41d8cd98f00b204_Shadow-Core-1.7B-Q4_K_M.gguf", size: LEGACY_GGUF_BYTES }, // old dead-path name
+      { name: `deadbeefdeadbeef-${SC_BASENAME}`, size: LEGACY_GGUF_BYTES }, // stale pre-recreation size
+    ];
+    await expect(isShadowCoreCached()).resolves.toBe(false);
+  });
+
   it("the delete sweep still removes size-mismatched orphans (self-heals a broken cache)", async () => {
     h.cacheEntries = [
       { name: `d41d8cd98f00b204-${SC_BASENAME}`, size: 681_771_840 }, // truncated orphan
+      { name: `deadbeefdeadbeef-${SC_BASENAME}`, size: LEGACY_GGUF_BYTES }, // stale pre-recreation size
+      { name: "aabbccddeeff0011_Shadow-Core-1.7B-Q4_K_M.gguf", size: LEGACY_GGUF_BYTES }, // old dead-path name
       { name: "ggml-qwen2.5-0.5b-instruct-q4f16_1.gguf", size: 4_000_000 },
     ];
     await expect(deleteShadowCoreCache()).resolves.toBe(true);

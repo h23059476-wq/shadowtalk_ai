@@ -1,11 +1,20 @@
 /**
  * Shadow-Core-1.7B — model facts and download-URL resolution.
  *
- * Regression: the first release pointed the client at
- * `Shadow-Core-1.7B.Q4_K_M.gguf` at the repo ROOT, but the Hub published
- * `gguf/Shadow-Core-1.7B-Q4_K_M.gguf` (dash-separated, inside the gguf/
- * subfolder) — every download failed with HTTP 404. These tests pin the
- * real published layout so the URL can never silently drift again.
+ * Regression history (each transition left every download 404-ing until the
+ * client was repointed):
+ *  1. The first release pointed at the dotted root-level name
+ *     `Shadow-Core-1.7B.Q4_K_M.gguf`, which never existed on the Hub.
+ *  2. The old repo published `gguf/Shadow-Core-1.7B-Q4_K_M.gguf`
+ *     (dash-separated, inside the gguf/ subfolder).
+ *  3. The Hub repo was DELETED and RECREATED (same slug
+ *     `shadowtalkai/Shadow-Core-1.7B`) with a new root-level lowercase
+ *     layout: `shadow-core-1.7b-q4_k_m.gguf` (recommended, re-exported —
+ *     different byte size) + `shadow-core-1.7b-q4_0.gguf`.
+ *
+ * These tests pin the REAL published layout so the URL can never silently
+ * drift again, and pin the exact byte size so legacy caches from any dead
+ * path are rejected and re-downloaded.
  *
  * Also covers `isShadowCoreGgufCacheKey`, the predicate used to find/sweep
  * the GGUF inside wllama's OPFS cache index (keys embed the origin URL's
@@ -37,16 +46,19 @@ afterEach(() => {
 });
 
 describe("Shadow-Core GGUF URL resolution", () => {
-  it("uses the REAL published Hub path by default (gguf/ subfolder, dashes)", () => {
-    expect(SHADOW_CORE_GGUF_BASENAME).toBe("Shadow-Core-1.7B-Q4_K_M.gguf");
-    expect(SHADOW_CORE_GGUF_FILE).toBe("gguf/Shadow-Core-1.7B-Q4_K_M.gguf");
+  it("uses the REAL published Hub path by default (repo ROOT, lowercase dashes)", () => {
+    expect(SHADOW_CORE_GGUF_BASENAME).toBe("shadow-core-1.7b-q4_k_m.gguf");
+    expect(SHADOW_CORE_GGUF_FILE).toBe("shadow-core-1.7b-q4_k_m.gguf");
 
     const url = resolveShadowCoreGgufUrl();
     expect(url).toBe(`https://huggingface.co/${SHADOW_CORE_HF_REPO}/resolve/main/${SHADOW_CORE_GGUF_FILE}`);
-    // The regression guards — neither the dotted name nor a missing
-    // subfolder may ever come back.
-    expect(url).toContain("/gguf/Shadow-Core-1.7B-Q4_K_M.gguf");
+    // The regression guards — none of the dead layouts may ever come back:
+    // the dotted name, the old gguf/ subfolder path, or the old uppercase
+    // name (all 404 against the recreated repo).
+    expect(url).toContain("/shadow-core-1.7b-q4_k_m.gguf");
     expect(url).not.toContain(".Q4_K_M.gguf");
+    expect(url).not.toContain("/gguf/");
+    expect(url).not.toContain("Shadow-Core-1.7B-Q4_K_M.gguf");
   });
 
   it("direct env override wins over everything", () => {
@@ -57,7 +69,7 @@ describe("Shadow-Core GGUF URL resolution", () => {
   it("mirror template composes repo slug + the repo-relative gguf path", () => {
     __setShadowCoreEnvForTests({ VITE_MODEL_MIRROR_URL_TEMPLATE: "https://bucket.r2.dev/{slug}/resolve/main/" });
     expect(resolveShadowCoreGgufUrl()).toBe(
-      `https://bucket.r2.dev/${SHADOW_CORE_HF_REPO}/resolve/main/gguf/Shadow-Core-1.7B-Q4_K_M.gguf`,
+      `https://bucket.r2.dev/${SHADOW_CORE_HF_REPO}/resolve/main/shadow-core-1.7b-q4_k_m.gguf`,
     );
   });
 
@@ -69,15 +81,15 @@ describe("Shadow-Core GGUF URL resolution", () => {
     expect(resolveShadowCoreGgufUrl()).toBe("https://direct.test/a.gguf");
   });
 
-  it("size stays 1049 MB (1,099,633,440 bytes rounds to it)", () => {
-    expect(SHADOW_CORE_SIZE_MB).toBe(1049);
-    expect(Math.round(1_099_633_440 / (1024 * 1024))).toBe(SHADOW_CORE_SIZE_MB);
+  it("size is 1056 MB (1,107,414,656 bytes rounds to it)", () => {
+    expect(SHADOW_CORE_SIZE_MB).toBe(1056);
+    expect(Math.round(1_107_414_656 / (1024 * 1024))).toBe(SHADOW_CORE_SIZE_MB);
   });
 });
 
 describe("isShadowCoreGgufCacheKey", () => {
   it("matches wllama cache keys for every URL variant (sha1_<file> shape)", () => {
-    const base = "Shadow-Core-1.7B-Q4_K_M.gguf";
+    const base = "shadow-core-1.7b-q4_k_m.gguf";
     const variants = [
       `6b1bdd6d711523771aa31122_498fee7d_${base}`, // Hub resolve URL
       `abc123_${base}`, // healed URL
@@ -86,11 +98,22 @@ describe("isShadowCoreGgufCacheKey", () => {
     for (const key of variants) expect(isShadowCoreGgufCacheKey(key)).toBe(true);
   });
 
+  it("still matches LEGACY pre-recreation names so the delete sweep cleans them up", () => {
+    // Old builds cached the old repo's gguf/ subfolder file (and, in the
+    // very first release, the never-published dotted name). The predicate
+    // must keep matching them so deleteShadowCoreCache sweeps the ~1 GB
+    // orphans — the exact-size gate (not this predicate) is what keeps
+    // legacy entries from reading as "installed".
+    expect(isShadowCoreGgufCacheKey("d41d8cd98f00b204_Shadow-Core-1.7B-Q4_K_M.gguf")).toBe(true);
+    expect(isShadowCoreGgufCacheKey("aaa_gguf/Shadow-Core-1.7B-Q4_K_M.gguf")).toBe(true);
+    expect(isShadowCoreGgufCacheKey("aaa_Shadow-Core-1.7B.Q4_K_M.gguf")).toBe(true);
+  });
+
   it("rejects unrelated cache entries and partial lookalikes", () => {
     expect(isShadowCoreGgufCacheKey("aaa_Qwen2.5-0.5B-Instruct-q4f16_1-MLC.gguf")).toBe(false);
     expect(isShadowCoreGgufCacheKey("aaa_Llama-3.2-1B-Instruct-q4f16_1-MLC.gguf")).toBe(false);
-    // The old dotted name must NOT match — it never existed on the Hub.
-    expect(isShadowCoreGgufCacheKey("aaa_Shadow-Core-1.7B.Q4_K_M.gguf")).toBe(false);
+    // The sibling q4_0 file on the recreated repo is NOT the catalog model.
+    expect(isShadowCoreGgufCacheKey("aaa_shadow-core-1.7b-q4_0.gguf")).toBe(false);
     expect(isShadowCoreGgufCacheKey("tokenizer.json")).toBe(false);
   });
 });

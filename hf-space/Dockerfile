@@ -13,8 +13,8 @@
 # the server arguments.
 FROM ghcr.io/ggml-org/llama.cpp:server
 
-ARG MODEL_URL="https://huggingface.co/shadowtalkai/Shadow-Core-1.7B/resolve/main/gguf/Shadow-Core-1.7B-Q4_K_M.gguf"
-ARG MODEL_FILE="Shadow-Core-1.7B-Q4_K_M.gguf"
+ARG MODEL_URL="https://huggingface.co/shadowtalkai/Shadow-Core-1.7B/resolve/main/shadow-core-1.7b-q4_k_m.gguf"
+ARG MODEL_FILE="shadow-core-1.7b-q4_k_m.gguf"
 ENV MODEL_PATH="/models/${MODEL_FILE}"
 
 RUN mkdir -p /models \
@@ -30,4 +30,4 @@ RUN mkdir -p /models \
 #
 # NOTE: keep --model in sync with MODEL_FILE above if you ever change the file.
 EXPOSE 7860
-CMD ["--host", "0.0.0.0", "--port", "7860", "--model", "/models/Shadow-Core-1.7B-Q4_K_M.gguf", "--alias", "Shadow-Core-1.7B", "--ctx-size", "4096", "--threads", "2", "--jinja", "--reasoning-format", "deepseek"]
+CMD ["--host", "0.0.0.0", "--port", "7860", "--model", "/models/shadow-core-1.7b-q4_k_m.gguf", "--alias", "Shadow-Core-1.7B", "--ctx-size", "4096", "--threads", "2", "--jinja", "--reasoning-format", "deepseek"]

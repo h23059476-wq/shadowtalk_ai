@@ -16,33 +16,56 @@
 export const SHADOW_CORE_MODEL_ID = "shadow-core-1.7b";
 export const SHADOW_CORE_DISPLAY_NAME = "Shadow-Core-1.7B";
 export const SHADOW_CORE_HF_REPO = "shadowtalkai/Shadow-Core-1.7B";
-/** Bare filename of the published Q4_K_M GGUF — dash-separated, as on the Hub. */
-export const SHADOW_CORE_GGUF_BASENAME = "Shadow-Core-1.7B-Q4_K_M.gguf";
+/** Bare filename of the published Q4_K_M GGUF — lowercase, dash-separated, at the repo ROOT. */
+export const SHADOW_CORE_GGUF_BASENAME = "shadow-core-1.7b-q4_k_m.gguf";
 /**
- * Repo-relative path of the GGUF on the Hub. Published under the `gguf/`
- * subfolder with dash-separated quant tags (`gguf/Shadow-Core-1.7B-Q4_K_M.gguf`)
- * — the older root-level dotted name `Shadow-Core-1.7B.Q4_K_M.gguf` never
- * existed on the Hub and made every download fail with HTTP 404.
+ * Repo-relative path of the GGUF on the Hub. The Hub repo was DELETED and
+ * RECREATED (same slug `shadowtalkai/Shadow-Core-1.7B`), and the new layout
+ * publishes the GGUFs at the ROOT with lowercase dash-separated names:
+ * `shadow-core-1.7b-q4_k_m.gguf` (recommended) plus a
+ * `shadow-core-1.7b-q4_0.gguf` variant. History of dead paths — the very
+ * first release pointed at the dotted root-level name
+ * `Shadow-Core-1.7B.Q4_K_M.gguf` (never existed), then the old repo moved
+ * the file into `gguf/Shadow-Core-1.7B-Q4_K_M.gguf` (now deleted with the
+ * old repo) — both return HTTP 404 today.
  */
-export const SHADOW_CORE_GGUF_FILE = `gguf/${SHADOW_CORE_GGUF_BASENAME}`;
-/** Q4_K_M of the 1.7B — 1,099,633,440 bytes (1048.97 MB) at gguf/<basename>. */
-export const SHADOW_CORE_SIZE_MB = 1049;
+export const SHADOW_CORE_GGUF_FILE = SHADOW_CORE_GGUF_BASENAME;
+/** Q4_K_M of the 1.7B — 1,107,414,656 bytes (1056.06 MB) at the repo root. */
+export const SHADOW_CORE_SIZE_MB = 1056;
 /**
- * EXACT published size of the Q4_K_M GGUF (verified byte-for-byte at publish:
- * HEAD content-length, then a full download). Cache entries are matched
- * against this — an interrupted/corrupted OPFS blob must never read as
- * "installed". All URL variants (Hub, mirror, healed) serve this same file.
+ * EXACT published size of the Q4_K_M GGUF (verified byte-for-byte at
+ * republish: resolve URL HEAD → CDN 200 content-length, cross-checked with
+ * the Hub API blob size). Cache entries are matched against this — an
+ * interrupted/corrupted OPFS blob must never read as "installed". All URL
+ * variants (Hub, mirror, healed) serve this same file. NOTE: the recreated
+ * repo re-exported the weights, so this CHANGED from the old repo's
+ * 1,099,633,440 — every legacy cache entry fails this exact-size gate and
+ * correctly re-downloads the new file.
  */
-export const SHADOW_CORE_GGUF_BYTES = 1_099_633_440;
+export const SHADOW_CORE_GGUF_BYTES = 1_107_414_656;
+
+/**
+ * Dead filenames the app has EVER pointed at, kept here so cache sweeps can
+ * clean up legacy OPFS entries written by old builds:
+ *  - `Shadow-Core-1.7B-Q4_K_M.gguf` — the old repo's gguf/ subfolder name
+ *    (deleted with the old repo; its cached blob is 1,099,633,440 bytes).
+ *  - `Shadow-Core-1.7B.Q4_K_M.gguf` — the never-published dotted name from
+ *    the first release (defense in depth).
+ * These match for SWEEPING only — the exact-size gate in the engine keeps
+ * every legacy entry (wrong name never matches, right name with the old
+ * re-exported size never matches) from reading as "installed".
+ */
+const LEGACY_GGUF_BASENAMES = ["Shadow-Core-1.7B-Q4_K_M.gguf", "Shadow-Core-1.7B.Q4_K_M.gguf"] as const;
 
 /**
  * wllama cache keys have the shape `${sha1(fullURL)}_${fileName}`, so the
  * original filename is always embedded verbatim. Matching on the basename
  * finds the GGUF no matter which URL variant cached it (Hub, mirror
- * template, env override, or a Hub-API healed path).
+ * template, env override, or a Hub-API healed path) — and the legacy names
+ * above let the delete sweep clean up pre-recreation orphans too.
  */
 export function isShadowCoreGgufCacheKey(key: string): boolean {
-  return key.endsWith(SHADOW_CORE_GGUF_BASENAME);
+  return key.endsWith(SHADOW_CORE_GGUF_BASENAME) || LEGACY_GGUF_BASENAMES.some((n) => key.endsWith(n));
 }
 
 function viteEnv(): Record<string, string | undefined> {
