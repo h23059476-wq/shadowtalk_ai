@@ -42,9 +42,10 @@ import { inferDocumentTypeFromMessage } from "@/lib/kimiDocumentGeneration";
 
 
 
-import { streamCloudChat, isCloudChatConfigured, shouldEscalateToCloud, fitMessagesToLocal, type CloudChatMessage, type CloudChatResult } from "@/lib/cloudChat";
+import { streamCloudChat, isCloudChatConfigured, shouldEscalateToCloud, fitMessagesToLocal, prepareLocalMessages, type CloudChatMessage, type CloudChatResult } from "@/lib/cloudChat";
 import { SHADOW_CORE_MODEL_ID, type ShadowCoreChatMessage } from "@/ai/shadowCoreModel";
-import { buildChatSystemPrompt } from "@/lib/shadowTalkPersona";
+import { buildChatSystemPrompt, buildChatSystemPromptParts } from "@/lib/shadowTalkPersona";
+import { logTtftMs, logVaultCommitMs, perfNow } from "@/lib/perf/localPerf";
 import { loadAiAccessMode, saveAiAccessMode, getPreferLocal } from "@/lib/aiAccessMode";
 
 import { ChatEmptyState } from "@/components/chat/ChatEmptyState";
@@ -1166,6 +1167,139 @@ const ChatbotPage = () => {
     }
   };
 
+  // ── Opt-1: single vault commit for a streamed assistant turn ─────────────
+  //
+  // While a reply streams, the full text lives ONLY in memory (rAF-batched
+  // React state); nothing is encrypted or written per token. At turn end the
+  // reply is encrypted exactly once and committed via commitAssistantMessage.
+  // If the visibility/pagehide safety flush already inserted a marked partial
+  // row for this turn, that row is UPDATED in place — the flush and the
+  // commit are the same row, never duplicates. Private mode / Kill Switch
+  // behavior is unchanged: the same encrypt-or-null gate applies everywhere
+  // (a failed encryption still skips the DB write entirely).
+  interface InFlightAssistantTurn {
+    conversationId: string;
+    content: string;
+    partialRowId: string | null;
+    /** Synchronous latch — a turn flushes at most once. */
+    flushed: boolean;
+    /** True only while the stream is in flight (cleared when it settles). */
+    active: boolean;
+    /** Set while the flush insert is pending; the final commit awaits it. */
+    flushPromise: Promise<void> | null;
+  }
+  const inFlightAssistantRef = useRef<InFlightAssistantTurn | null>(null);
+
+  /**
+   * Insert a marked PARTIAL row for an in-flight streamed reply when the tab
+   * is being hidden (visibilitychange → hidden / pagehide). The row carries
+   * an explicit interruption marker and is never a complete reply; the turn's
+   * final commitAssistantMessage updates it in place. Best-effort by design:
+   * signed-out users, guest conversations, private-mode encryption failures
+   * and DB errors all leave the turn unflushed — the final commit then
+   * inserts normally.
+   */
+  const flushPartialAssistantRow = (): Promise<void> => {
+    const inFlight = inFlightAssistantRef.current;
+    if (!inFlight || !inFlight.active || inFlight.flushed || !inFlight.content.trim()) {
+      return Promise.resolve();
+    }
+    const currentUser = userRef.current;
+    if (!currentUser || isGuestConversationId(inFlight.conversationId)) {
+      return Promise.resolve();
+    }
+    // Synchronous latch: concurrent visibility events flush exactly once.
+    inFlight.flushed = true;
+    const flushPromise = (async () => {
+      const marked = `${inFlight.content}\n\n_[Response interrupted — the tab was hidden mid-stream]_`;
+      try {
+        const contentToSave = await chatPrivate.wrapForStorage(marked);
+        // Strict encrypt-or-null: private-mode failures must skip the write.
+        if (contentToSave === null) {
+          console.warn("[chat] private-mode encryption failed — partial flush skipped");
+          return;
+        }
+        const { data, error: insertError } = await backend
+          .from('messages')
+          .insert({
+            conversation_id: inFlight.conversationId,
+            user_id: currentUser.id,
+            content: contentToSave,
+            role: 'assistant',
+            personality,
+          })
+          .select().single();
+        if (!insertError && data) {
+          inFlight.partialRowId = data.id;
+        } else if (insertError) {
+          console.warn("[chat] partial flush insert failed — final commit will insert normally");
+        }
+      } catch (e) {
+        console.warn("[chat] partial flush failed — final commit will insert normally", e);
+      }
+    })();
+    inFlight.flushPromise = flushPromise;
+    return flushPromise;
+  };
+
+  // Safety-flush wiring — a mid-stream tab-hide or unload would otherwise
+  // lose the whole memory-buffered reply. Intentionally NO deps array: the
+  // listeners re-subscribe with a fresh closure each render, so the flush
+  // always sees the current user/personality/private-mode state.
+  useEffect(() => {
+    const onHide = () => { void flushPartialAssistantRow(); };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onHide);
+    };
+  });
+
+  /**
+   * THE single vault commit for an assistant turn. When the safety flush
+   * already inserted this turn's partial row, the full content updates that
+   * row IN PLACE (same encrypt-or-null gate); otherwise it inserts through
+   * the normal saveMessage path exactly once.
+   */
+  const commitAssistantMessage = async (
+    content: string,
+    conversationId: string,
+    metadata?: ChatMessageMetadata | null,
+  ): Promise<void> => {
+    const inFlight = inFlightAssistantRef.current;
+    // The flush may still be inserting — wait it out so the in-place update
+    // below can never race a duplicate insert.
+    if (inFlight?.flushPromise) await inFlight.flushPromise;
+    if (inFlight && inFlight.partialRowId && inFlight.conversationId === conversationId) {
+      try {
+        const contentToSave = await chatPrivate.wrapForStorage(content);
+        if (contentToSave === null) {
+          console.warn("[chat] private-mode encryption failed — in-flight row left as flushed partial");
+          return;
+        }
+        const metadataToSave = await encodeMessageMetadata(metadata, (plain) =>
+          chatPrivate.wrapForStorage(plain),
+        );
+        const { error: updateError } = await backend
+          .from('messages')
+          .update({
+            content: contentToSave,
+            ...(metadataToSave ? { metadata: metadataToSave } : {}),
+          })
+          .eq('id', inFlight.partialRowId);
+        if (updateError) {
+          console.error("[chat] in-flight row update FAILED:", updateError?.message || updateError);
+        }
+      } catch (e) {
+        console.error("[chat] commitAssistantMessage(update) failed:", e);
+      }
+      return;
+    }
+    // No flush happened — this is the turn's ONE insert.
+    await saveMessage(content, 'assistant', conversationId, metadata ?? null);
+  };
+
   /** Engage private mode for the current (or newly ensured) conversation. */
   const startPrivateModeForCurrentConversation = async () => {
     let conversationId = currentConversationId;
@@ -1422,6 +1556,11 @@ const ChatbotPage = () => {
       abortControllerRef.current?.abort();
       const controller = new AbortController();
       abortControllerRef.current = controller;
+
+      // Opt-7 (dev-only, zero network) — turn timing: TTFT is measured from
+      // the runner's start to the FIRST streamed delta (local or cloud).
+      const turnT0 = perfNow();
+      let ttftLogged = false;
 
       let augmented = chatMessages;
       const lastUserMsg = [...chatMessages].reverse().find((m) => m.role === "user");
@@ -1684,6 +1823,26 @@ Structure and Content Guidelines:
         })),
       ];
 
+      // Opt-4 — on-device payload: ONE byte-stable system message (persona
+      // head + format rules — the KV-cache-reusable prefix), with the
+      // turn-scoped context (date line, memory, mode prompt) moved into the
+      // newest user turn, an 8-turn sliding window, and RAG/doc/compaction
+      // system blocks folded into the user-turn context automatically. The
+      // cloud payload above is untouched — cloud prompts keep their shape.
+      const scParts = buildChatSystemPromptParts({ personality, businessMemory });
+      const localStaticSystem = `${scParts.head}\n${scParts.tail}`;
+      const localDynamicContext = [scParts.dateLine, scParts.memoryBlock.trim()]
+        .filter(Boolean)
+        .join("\n\n");
+      const localMessages = fitMessagesToLocal(
+        prepareLocalMessages(cloudMessages, {
+          staticSystem: localStaticSystem,
+          dynamicContext: localDynamicContext || undefined,
+        }),
+      );
+      // Mode-aware sampling: precision modes run cold, everyday chat warm.
+      const localTemperature = chatMode === "reasoning" || chatMode === "document" ? 0.15 : 0.7;
+
       // --- Prefer-local routing (final completion phase) --------------------
       // Honors the explicit "Prefer on-device AI" opt-in (Settings → Chat
       // behavior → ChatAIPreferencesCard). Contract:
@@ -1751,11 +1910,17 @@ Structure and Content Guidelines:
           let localResult: CloudChatResult;
           if (scApi.isShadowCoreLoaded()) {
             try {
-              // Omit temperature so Shadow-Core uses its trained default (0.1)
-              // from generation_config.json rather than the cloud 0.7 default.
-              const { content } = await scApi.generateShadowCoreChat(cloudMessages as ShadowCoreChatMessage[], {
+              // Opt-4: the prepared payload (single static system + windowed
+              // history — the KV-cache-stable prefix), a mode-aware
+              // temperature, and the catalog output cap.
+              const { content } = await scApi.generateShadowCoreChat(localMessages as ShadowCoreChatMessage[], {
                 signal: controller.signal,
-                onDelta: (accumulated) => pushAssistant(accumulated),
+                temperature: localTemperature,
+                maxTokens: 1024,
+                onDelta: (accumulated) => {
+                  if (!ttftLogged) { ttftLogged = true; logTtftMs(perfNow() - turnT0, { source: "local" }); }
+                  pushAssistant(accumulated);
+                },
               });
               localResult = { content, source: "local", modelUsed: SHADOW_CORE_MODEL_ID };
             } catch (error) {
@@ -1767,7 +1932,7 @@ Structure and Content Guidelines:
               };
             }
           } else {
-            localResult = await localInferenceEngine.generate(fitMessagesToLocal(cloudMessages), {
+            localResult = await localInferenceEngine.generate(localMessages, {
               signal: controller.signal,
               temperature: 0.7,
               onDelta: (accumulated) => pushAssistant(accumulated),
@@ -1779,7 +1944,7 @@ Structure and Content Guidelines:
           // the Tier-1 HF worker (WASM) when its weights are already cached.
           if (localResult.error && !localResult.content) {
             const { generateHfChatFallback } = await import("@/services/modelManager");
-            const hfFallback = await generateHfChatFallback(fitMessagesToLocal(cloudMessages), {
+            const hfFallback = await generateHfChatFallback(localMessages, {
               signal: controller.signal,
               temperature: 0.7,
               onDelta: (accumulated) => pushAssistant(accumulated),
@@ -1848,7 +2013,7 @@ Structure and Content Guidelines:
         // never a surprise multi-hundred-MB download.
         {
           const { generateHfChatFallback } = await import("@/services/modelManager");
-          const hfFallback = await generateHfChatFallback(fitMessagesToLocal(cloudMessages), {
+          const hfFallback = await generateHfChatFallback(localMessages, {
             signal: controller.signal,
             temperature: 0.7,
             onDelta: (accumulated) => pushAssistant(accumulated),
@@ -1896,6 +2061,18 @@ Structure and Content Guidelines:
         }
       }
 
+      // Opt-1 — register the in-flight turn: the streamed reply lives ONLY in
+      // memory while this runs, so a mid-stream tab-hide flushes a marked
+      // partial row (once), and the final commit updates that row in place
+      // instead of inserting a duplicate.
+      inFlightAssistantRef.current = {
+        conversationId,
+        content: "",
+        partialRowId: null,
+        flushed: false,
+        active: true,
+        flushPromise: null,
+      };
       const { content: streamedContent, error: cloudError, source: resultSource, modelUsed: resultModel, provider: resultProvider, citations: resultCitations, usage: resultUsage, needsSetup: resultNeedsSetup } = await streamCloudChat(cloudMessages, {
         signal: controller.signal,
         temperature: 0.7,
@@ -1907,10 +2084,16 @@ Structure and Content Guidelines:
         // 8192 that exceeded some providers' entire context windows.
         maxTokens: budget.reservedOutput,
         onDelta: (accumulated) => {
+          if (!ttftLogged) { ttftLogged = true; logTtftMs(perfNow() - turnT0, { source: "cloud" }); }
           pushAssistant(accumulated);
+          // Opt-1: the buffer mirrors the latest text for the safety flush.
+          if (inFlightAssistantRef.current) inFlightAssistantRef.current.content = accumulated;
           // Fire token-cost tracker — one call per delta chunk
           costTracker.onToken(byokForBudget?.model || "shared");
         },
+      }).finally(() => {
+        // The stream settled (clean, partial, or thrown) — no flush after this.
+        if (inFlightAssistantRef.current) inFlightAssistantRef.current.active = false;
       });
 
       // Batch 4: capture the response's source provenance so the rendered
@@ -1929,8 +2112,16 @@ Structure and Content Guidelines:
       }
       if (cloudError && streamedContent) {
         // Mid-stream failure with partial output: show what arrived, mark it
-        // incomplete, and NEVER silently persist a truncated response.
+        // incomplete, and commit it WITH the interruption marker — it must
+        // never be persisted as if the stream had completed cleanly. Opt-1:
+        // this is also the turn's single vault commit (or the in-place
+        // update of the safety-flushed partial row).
         pushAssistant(`${streamedContent}\n\n_[Response interrupted — ${cloudError}]_`);
+        void commitAssistantMessage(assistantContent, conversationId, buildMessageMetadata({
+          source: assistantSource,
+          modelUsed: assistantModelUsed,
+          provider: assistantProvider,
+        })).catch((e) => console.warn("[chat] commitAssistantMessage(partial) failed", e));
         finalizeAssistant();
         toast({ title: "Response incomplete", description: cloudError, variant: "destructive" });
         return assistantContent || undefined;
@@ -2010,9 +2201,12 @@ Structure and Content Guidelines:
       ).catch(() => {});
 
       session.recordModelCall();
-      // SPEED: don't block UI on DB write — fire and forget.
+      // Opt-1 — the single vault commit for the clean cloud path (the
+      // safety-flush row, if any, updates in place). Fire-and-forget so the
+      // UI never blocks on the DB write.
       if (assistantContent && user) {
-        void saveMessage(assistantContent, "assistant", conversationId, buildMessageMetadata({
+        const commitT0 = perfNow();
+        void commitAssistantMessage(assistantContent, conversationId, buildMessageMetadata({
           citations: resultCitations,
           researchData: researchBlocks.length ? researchBlocks : undefined,
           source: assistantSource,
@@ -2020,8 +2214,10 @@ Structure and Content Guidelines:
           provider: assistantProvider,
           tokenTelemetry,
           ...(ragContext ? { rag: ragContext } : {}),
-        })).catch((e) =>
-          console.warn("[chat] saveMessage(assistant) failed", e),
+        })).then(() => {
+          logVaultCommitMs(perfNow() - commitT0, !!chatPrivate.active, "assistant");
+        }).catch((e) =>
+          console.warn("[chat] commitAssistantMessage(assistant) failed", e),
         );
       }
       if (assistantContent.trim().length > 0) {
@@ -2186,9 +2382,14 @@ Structure and Content Guidelines:
 
   // Latest-handle ref: the silent anonymous sign-in re-entering the send flow
   // must call the CURRENT render's handler (the old closure has user=null).
+  // The effect intentionally has NO deps array so it refreshes on EVERY
+  // render — pinning the first render's closure would defeat the ref. It is
+  // safe before handleSendMessage's declaration below: the callback runs
+  // after render, when the const binding is already initialized (no TDZ).
+  const sendLatestRef = useRef<((overrideText?: string) => Promise<void>) | null>(null);
   useEffect(() => {
     sendLatestRef.current = handleSendMessage;
-  }, []);
+  });
 
   const handleSendMessage = async (overrideText?: string) => {
     const msgContent = (overrideText ?? message).trim();

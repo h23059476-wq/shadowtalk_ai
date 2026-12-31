@@ -496,7 +496,12 @@ const AuthPage = () => {
           variant: "destructive",
         });
       } else if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
-        // User closed the window — not an error worth a red toast.
+        // User closed the window — not an error worth a red toast, but never
+        // silent either: a neutral notice tells them exactly what happened.
+        toast({
+          title: "Sign-in window closed",
+          description: "The sign-in popup was closed before finishing. Try again whenever you're ready.",
+        });
       } else {
         toast({
           title: "Authentication Failed",
